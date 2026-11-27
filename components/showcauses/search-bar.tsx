@@ -6,9 +6,10 @@ import { Input } from "@/components/ui/input";
 interface SearchBarProps {
   value: string;
   onChange: (value: string) => void;
+  placeholder?: string;
 }
 
-export default function SearchBar({ value, onChange }: SearchBarProps) {
+export default function SearchBar({ value, onChange, placeholder }: SearchBarProps) {
   const [local, setLocal] = useState(value);
 
   useEffect(() => {
@@ -16,16 +17,19 @@ export default function SearchBar({ value, onChange }: SearchBarProps) {
     return () => clearTimeout(timer);
   }, [local, onChange]);
 
-  useEffect(() => {
+  // Reflect external resets (e.g. "Clear Filters") without an effect.
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
     setLocal(value);
-  }, [value]);
+  }
 
   return (
     <Input
-      placeholder="Search by hospital name, ID, or district..."
+      placeholder={placeholder ?? "Search by hospital name, ID, district or remarks..."}
       value={local}
       onChange={(e) => setLocal(e.target.value)}
-      className="w-full sm:max-w-md rounded-xl"
+      className="w-full sm:max-w-lg h-9"
     />
   );
 }

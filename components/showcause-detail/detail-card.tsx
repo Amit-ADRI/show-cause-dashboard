@@ -1,69 +1,55 @@
 "use client";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { formatDate } from "@/lib/utils";
-import { ACTION_LABELS, STATUS_LABELS } from "@/lib/constants";
-import type { Showcause, ShowcauseStatus } from "@/types";
+import Link from "next/link";
+import { FileText } from "lucide-react";
+import Panel from "@/components/layout/panel";
+import { ACTION_LABELS } from "@/lib/constants";
+import { complaintSourceLabel, formatDate, formatDateTime, noticeRef } from "@/lib/utils";
+import type { Showcause } from "@/types";
 
-const statusStyles: Record<ShowcauseStatus, string> = {
-  NEW: "bg-[#F4B942]/15 text-[#B8860B]",
-  UNDER_REVIEW: "bg-[#7C6CF0]/15 text-[#5B4CC0]",
-  RESOLVED: "bg-[#34C38F]/15 text-[#1D8A5F]",
-  CLOSED: "bg-gray-100 text-gray-500",
-};
-
-interface DetailCardProps {
-  data: Showcause;
-}
-
-function Field({ label, value }: { label: string; value: React.ReactNode }) {
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div>
-      <p className="text-xs text-muted-foreground font-medium">{label}</p>
-      <p className="text-sm font-medium mt-1 break-words">{value || "-"}</p>
+    <div className="grid grid-cols-[140px_1fr] sm:grid-cols-[180px_1fr] border-b border-border last:border-b-0">
+      <dt className="bg-secondary/60 px-3 py-2.5 text-xs font-semibold text-muted-foreground">{label}</dt>
+      <dd className="px-3 py-2.5 text-sm break-words">{children || "-"}</dd>
     </div>
   );
 }
 
-export default function DetailCard({ data }: DetailCardProps) {
+export default function DetailCard({ data }: { data: Showcause }) {
   return (
-    <Card className="border-0 shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.03)] rounded-2xl">
-      <CardHeader>
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-4">
-          <div className="min-w-0">
-            <CardTitle className="text-xl sm:text-2xl tracking-tight break-words">{data.hospitalName}</CardTitle>
-            <p className="text-sm text-muted-foreground mt-1.5">
-              ID: {data.hospitalId}
-            </p>
-          </div>
-          <Badge className={`text-sm font-medium border-0 px-3 py-1 ${statusStyles[data.status]}`}>
-            {STATUS_LABELS[data.status]}
-          </Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          <Field label="District" value={data.district} />
-          <Field label="Submitted At" value={formatDate(data.submittedAt)} />
-        </div>
-        <Separator className="bg-border/50" />
-        <Field label="Remarks" value={data.remarks} />
-        <Field label="Action Taken" value={ACTION_LABELS[data.actionTaken] || data.actionTaken} />
+    <Panel
+      title={`Record Details – ${noticeRef(data._id)}`}
+      icon={<FileText className="size-4" />}
+      contentClassName="p-0"
+    >
+      <dl>
+        <Row label="Hospital Name">
+          <Link href={`/hospitals/${encodeURIComponent(data.hospitalId)}`} className="font-medium text-primary hover:underline">
+            {data.hospitalName}
+          </Link>
+        </Row>
+        <Row label="Hospital ID"><span className="font-mono">{data.hospitalId}</span></Row>
+        <Row label="District">{data.district}</Row>
+        <Row label="Complaint Source">{complaintSourceLabel(data.complaintSource, data.complaintSourceOther)}</Row>
+        <Row label="Complaint Date">{data.complaintDate ? formatDate(data.complaintDate) : "-"}</Row>
+        <Row label="Current Action">
+          <span className="font-medium">{ACTION_LABELS[data.actionTaken] || data.actionTaken}</span>
+        </Row>
+        <Row label="Remarks"><span className="whitespace-pre-line">{data.remarks}</span></Row>
         {data.requiredDocuments.length > 0 && (
-          <Field
-            label="Required Documents"
-            value={data.requiredDocuments.join(", ")}
-          />
+          <Row label="Required Documents">
+            <ul className="list-disc pl-4 space-y-0.5">
+              {data.requiredDocuments.map((d) => (
+                <li key={d}>{d}</li>
+              ))}
+            </ul>
+          </Row>
         )}
-        <Separator className="bg-border/50" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <Field label="Created At" value={formatDate(data.createdAt)} />
-          <Field label="Last Updated" value={formatDate(data.updatedAt)} />
-          {data.sourceId && <Field label="Source ID" value={data.sourceId} />}
-        </div>
-      </CardContent>
-    </Card>
+        <Row label="Entered On">{formatDateTime(data.createdAt)}</Row>
+        <Row label="Last Updated">{formatDateTime(data.updatedAt)}</Row>
+        {data.sourceId && <Row label="Source Ref.">{data.sourceId}</Row>}
+      </dl>
+    </Panel>
   );
 }

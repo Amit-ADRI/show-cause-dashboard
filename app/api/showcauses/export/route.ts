@@ -3,7 +3,8 @@ import { connectDB } from "@/lib/db";
 import Showcause from "@/lib/models/showcause";
 import { showcauseQuerySchema } from "@/lib/validations/showcause";
 import { buildMongoFilter } from "@/lib/utils";
-import { ACTION_LABELS, STATUS_LABELS } from "@/lib/constants";
+import { ACTION_LABELS } from "@/lib/constants";
+import { complaintSourceLabel, noticeRef } from "@/lib/utils";
 import * as XLSX from "xlsx";
 
 function escapeCsvField(value: string): string {
@@ -14,26 +15,33 @@ function escapeCsvField(value: string): string {
 }
 
 const HEADERS = [
+  "Reference No",
   "Hospital Name",
   "Hospital ID",
   "District",
+  "Complaint Source",
+  "Complaint Date",
   "Remarks",
   "Required Documents",
   "Action Taken",
-  "Status",
   "Submitted At",
   "Created At",
 ];
 
 function toRow(r: Record<string, unknown>) {
   return [
+    noticeRef(String(r._id)),
     String(r.hospitalName || ""),
     String(r.hospitalId || ""),
     String(r.district || ""),
+    complaintSourceLabel(
+      r.complaintSource as string | undefined,
+      r.complaintSourceOther as string | undefined
+    ),
+    r.complaintDate ? new Date(r.complaintDate as string).toISOString().slice(0, 10) : "",
     String(r.remarks || ""),
     Array.isArray(r.requiredDocuments) ? r.requiredDocuments.join("; ") : "",
     ACTION_LABELS[String(r.actionTaken)] || String(r.actionTaken || ""),
-    STATUS_LABELS[String(r.status)] || String(r.status || ""),
     r.submittedAt ? new Date(r.submittedAt as string).toISOString() : "",
     r.createdAt ? new Date(r.createdAt as string).toISOString() : "",
   ];
@@ -100,14 +108,20 @@ export async function GET(request: NextRequest) {
         return {
           hospitalName: r.hospitalName,
           hospitalId: r.hospitalId,
+          referenceNo: noticeRef(String(r._id)),
           district: r.district,
+          complaintSource: complaintSourceLabel(
+            r.complaintSource as string | undefined,
+            r.complaintSourceOther as string | undefined
+          ),
+          complaintDate: r.complaintDate ?? null,
           remarks: r.remarks,
           requiredDocuments: r.requiredDocuments,
           actionTaken:
             ACTION_LABELS[String(r.actionTaken)] || r.actionTaken,
-          status: STATUS_LABELS[String(r.status)] || r.status,
           submittedAt: r.submittedAt,
           createdAt: r.createdAt,
+          timeline: r.auditLog,
         };
       });
 

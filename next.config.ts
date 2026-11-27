@@ -1,7 +1,16 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // The records list used to live at /showcauses; keep old bookmarks and shared links working.
+  async redirects() {
+    return [
+      {
+        source: "/showcauses/:path*",
+        destination: "/records/:path*",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

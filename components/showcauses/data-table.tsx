@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, FileSearch } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -9,20 +11,19 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDate } from "@/lib/utils";
+import EmptyState from "@/components/common/empty-state";
+import { complaintSourceLabel, formatDate, noticeRef } from "@/lib/utils";
 import { ACTION_LABELS } from "@/lib/constants";
-import { STATUS_LABELS } from "@/lib/constants";
-import type { Showcause, ShowcauseStatus } from "@/types";
-
-const statusStyles: Record<ShowcauseStatus, string> = {
-  NEW: "bg-[#F4B942]/15 text-[#B8860B]",
-  UNDER_REVIEW: "bg-[#7C6CF0]/15 text-[#5B4CC0]",
-  RESOLVED: "bg-[#34C38F]/15 text-[#1D8A5F]",
-  CLOSED: "bg-gray-100 text-gray-500",
-};
+import type { Showcause } from "@/types";
 
 interface DataTableProps {
   data: Showcause[];
@@ -34,9 +35,43 @@ interface DataTableProps {
     totalPages: number;
   } | null;
   onPageChange: (page: number) => void;
+  pageSize?: number;
+  onPageSizeChange?: (size: number) => void;
+  /** When provided, the empty state offers a one-click way out. */
+  onClearFilters?: () => void;
   onSort: (field: string) => void;
   sortBy: string;
   sortOrder: "asc" | "desc";
+}
+
+function SortHeader({
+  field,
+  children,
+  className,
+  sortBy,
+  sortOrder,
+  onSort,
+}: {
+  field: string;
+  children: React.ReactNode;
+  className?: string;
+  sortBy: string;
+  sortOrder: "asc" | "desc";
+  onSort: (field: string) => void;
+}) {
+  return (
+    <TableHead className={className}>
+      <button
+        type="button"
+        onClick={() => onSort(field)}
+        className="inline-flex items-center gap-1 hover:text-primary"
+      >
+        {children}
+        {sortBy === field &&
+          (sortOrder === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
+      </button>
+    </TableHead>
+  );
 }
 
 export default function DataTable({
@@ -44,37 +79,21 @@ export default function DataTable({
   isLoading,
   pagination,
   onPageChange,
+  pageSize,
+  onPageSizeChange,
+  onClearFilters,
   onSort,
   sortBy,
   sortOrder,
 }: DataTableProps) {
-  const SortHeader = ({
-    field,
-    children,
-    className,
-  }: {
-    field: string;
-    children: React.ReactNode;
-    className?: string;
-  }) => (
-    <TableHead
-      className={`cursor-pointer select-none hover:text-foreground transition-colors ${className || ""}`}
-      onClick={() => onSort(field)}
-    >
-      <span className="flex items-center gap-1">
-        {children}
-        {sortBy === field && (
-          <span className="text-xs">{sortOrder === "asc" ? " ↑" : " ↓"}</span>
-        )}
-      </span>
-    </TableHead>
-  );
+  const router = useRouter();
+  const sortProps = { sortBy, sortOrder, onSort };
 
   if (isLoading) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-2 p-4">
         {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-14 w-full rounded-xl" />
+          <Skeleton key={i} className="h-12 w-full rounded-md" />
         ))}
       </div>
     );
@@ -82,92 +101,147 @@ export default function DataTable({
 
   if (!data.length) {
     return (
-      <div className="text-center py-16 text-muted-foreground">
-        No show cause notices found
-      </div>
+      <EmptyState
+        icon={<FileSearch className="size-5" />}
+        title="No show cause records found"
+        description={
+          onClearFilters
+            ? "No record matches the current search and filters."
+            : "Records added from this portal or the Google Form will appear here."
+        }
+        action={
+          onClearFilters ? (
+            <Button variant="outline" onClick={onClearFilters}>
+              Clear all filters
+            </Button>
+          ) : (
+            <Link href="/submit" className={buttonVariants()}>
+              Add a record
+            </Link>
+          )
+        }
+      />
     );
   }
 
   return (
     <div>
-      <div className="overflow-x-auto rounded-2xl border-0 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.03)]">
+      <div className="overflow-x-auto">
         <Table>
           <TableHeader>
-            <TableRow className="border-b border-border/50 hover:bg-transparent">
-              <SortHeader field="hospitalName">Hospital</SortHeader>
-              <TableHead className="hidden md:table-cell">Hospital ID</TableHead>
-              <SortHeader field="district" className="hidden sm:table-cell">District</SortHeader>
-              <SortHeader field="status">Status</SortHeader>
-              <TableHead className="hidden lg:table-cell">Action Taken</TableHead>
-              <SortHeader field="submittedAt" className="hidden sm:table-cell">Submitted</SortHeader>
-              <TableHead>View</TableHead>
+            <TableRow className="bg-secondary/60 hover:bg-secondary/60">
+              <TableHead className="w-12 text-center">S.No.</TableHead>
+              <TableHead className="hidden md:table-cell">Ref. No.</TableHead>
+              <SortHeader {...sortProps} field="hospitalName">Hospital</SortHeader>
+              <SortHeader {...sortProps} field="district" className="hidden sm:table-cell">District</SortHeader>
+              <SortHeader {...sortProps} field="complaintSource" className="hidden lg:table-cell">Source</SortHeader>
+              <SortHeader {...sortProps} field="complaintDate" className="hidden md:table-cell">Complaint Date</SortHeader>
+              <TableHead>Action Taken</TableHead>
+              <TableHead className="text-right">View</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.map((item) => (
-              <TableRow key={item._id} className="border-b border-border/30 hover:bg-secondary/40 transition-colors">
-                <TableCell>
-                  <div className="font-medium">{item.hospitalName}</div>
-                  <div className="text-xs text-muted-foreground sm:hidden mt-0.5">
-                    {item.district} · {formatDate(item.submittedAt)}
-                  </div>
-                </TableCell>
-                <TableCell className="hidden md:table-cell text-muted-foreground">{item.hospitalId}</TableCell>
-                <TableCell className="hidden sm:table-cell">{item.district}</TableCell>
-                <TableCell>
-                  <Badge className={`text-[11px] font-medium border-0 ${statusStyles[item.status]}`}>
-                    {STATUS_LABELS[item.status]}
-                  </Badge>
-                </TableCell>
-                <TableCell className="hidden lg:table-cell max-w-[200px] truncate text-muted-foreground">
-                  {ACTION_LABELS[item.actionTaken] || item.actionTaken}
-                </TableCell>
-                <TableCell className="hidden sm:table-cell text-muted-foreground">
-                  {formatDate(item.submittedAt)}
-                </TableCell>
-                <TableCell>
-                  <Link href={`/showcauses/${item._id}`}>
-                    <Button variant="ghost" size="sm" className="text-primary hover:text-primary/80 hover:bg-primary/5">
+            {data.map((item, i) => {
+              const sno = pagination ? (pagination.page - 1) * pagination.limit + i + 1 : i + 1;
+              return (
+                <TableRow
+                  key={item._id}
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest("a,button")) return;
+                    if (e.metaKey || e.ctrlKey) window.open(`/records/${item._id}`, "_blank");
+                    else router.push(`/records/${item._id}`);
+                  }}
+                  className="cursor-pointer"
+                >
+                  <TableCell className="text-center text-muted-foreground tabular-nums">{sno}</TableCell>
+                  <TableCell className="hidden md:table-cell font-mono text-xs">{noticeRef(item._id)}</TableCell>
+                  <TableCell>
+                    <Link
+                      href={`/hospitals/${encodeURIComponent(item.hospitalId)}`}
+                      className="font-medium hover:text-primary hover:underline"
+                    >
+                      {item.hospitalName}
+                    </Link>
+                    <div className="text-xs text-muted-foreground font-mono">{item.hospitalId}</div>
+                    <div className="text-xs text-muted-foreground sm:hidden mt-0.5">
+                      {item.district} · {formatDate(item.complaintDate || item.submittedAt)}
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden sm:table-cell">{item.district}</TableCell>
+                  <TableCell className="hidden lg:table-cell text-muted-foreground">
+                    {complaintSourceLabel(item.complaintSource, item.complaintSourceOther)}
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell text-muted-foreground">
+                    {item.complaintDate ? formatDate(item.complaintDate) : "-"}
+                  </TableCell>
+                  <TableCell className="max-w-[200px] truncate">
+                    {ACTION_LABELS[item.actionTaken] || item.actionTaken}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Link
+                      href={`/records/${item._id}`}
+                      className={buttonVariants({ variant: "outline", size: "sm" })}
+                      aria-label={`View record ${noticeRef(item._id)}`}
+                    >
                       View
-                    </Button>
-                  </Link>
-                </TableCell>
-              </TableRow>
-            ))}
+                    </Link>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>
 
-      {pagination && pagination.totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-5">
-          <p className="text-sm text-muted-foreground">
-            Showing {(pagination.page - 1) * pagination.limit + 1}-
-            {Math.min(pagination.page * pagination.limit, pagination.total)} of{" "}
-            {pagination.total}
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={pagination.page <= 1}
-              onClick={() => onPageChange(pagination.page - 1)}
-              className="rounded-xl"
-            >
-              Previous
-            </Button>
-            <span className="text-sm font-medium px-2">
-              {pagination.page} / {pagination.totalPages}
+      {pagination && pagination.total > 0 && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-border">
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <span className="tabular-nums">
+              Showing {(pagination.page - 1) * pagination.limit + 1}–
+              {Math.min(pagination.page * pagination.limit, pagination.total)} of{" "}
+              {pagination.total.toLocaleString("en-IN")}
             </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={pagination.page >= pagination.totalPages}
-              onClick={() => onPageChange(pagination.page + 1)}
-              className="rounded-xl"
-            >
-              Next
-            </Button>
+            {onPageSizeChange && (
+              <Select
+                value={String(pageSize ?? pagination.limit)}
+                onValueChange={(v) => v && onPageSizeChange(Number(v))}
+              >
+                <SelectTrigger size="sm" aria-label="Rows per page">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[10, 20, 50, 100].map((n) => (
+                    <SelectItem key={n} value={String(n)}>
+                      {n} / page
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
+          {pagination.totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pagination.page <= 1}
+                onClick={() => onPageChange(pagination.page - 1)}
+              >
+                <ChevronLeft /> Previous
+              </Button>
+              <span className="text-sm font-medium px-2 tabular-nums">
+                {pagination.page} / {pagination.totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pagination.page >= pagination.totalPages}
+                onClick={() => onPageChange(pagination.page + 1)}
+              >
+                Next <ChevronRight />
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>

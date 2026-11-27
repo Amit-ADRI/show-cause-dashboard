@@ -1,0 +1,26 @@
+# Local MongoDB for development.
+#   Start:  docker compose up -d
+#   Stop:   docker compose stop
+#   Logs:   docker compose logs -f mongodb
+# The app connects with MONGODB_URI=mongodb://127.0.0.1:27017/show-cause (see .env.local).
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: show-cause-mongodb
+    restart: unless-stopped
+    ports:
+      # Bound to localhost only: the database has no password, so it must not be reachable from the network.
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  # Records live here and survive container restarts/recreation.
+  # `docker compose down -v` deletes them.
+  mongo-data:

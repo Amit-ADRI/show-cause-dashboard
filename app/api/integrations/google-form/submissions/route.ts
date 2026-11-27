@@ -37,11 +37,13 @@ export async function POST(request: Request) {
 
     const showcause = await Showcause.create({
       ...parsed.data,
-      status: "NEW",
+      complaintSource: parsed.data.complaintSource ?? "",
       auditLog: [
         {
           action: "CREATED",
-          note: "Submitted via Google Form",
+          note: "Record created via Google Form",
+          eventDate: parsed.data.complaintDate,
+          toValue: parsed.data.actionTaken,
           timestamp: new Date(),
         },
       ],

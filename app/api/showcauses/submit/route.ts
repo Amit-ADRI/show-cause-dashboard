@@ -1,16 +1,22 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import Showcause from "@/lib/models/showcause";
-import { createShowcauseSchema } from "@/lib/validations/showcause";
+import { dashboardSubmitSchema } from "@/lib/validations/showcause";
+import { ACTION_LABELS } from "@/lib/constants";
+import { complaintSourceLabel } from "@/lib/utils";
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const parsed = createShowcauseSchema.safeParse(body);
+    const parsed = dashboardSubmitSchema.safeParse(body);
 
     if (!parsed.success) {
+      const first = parsed.error.issues[0];
       return NextResponse.json(
-        { error: "Validation failed", details: parsed.error.flatten() },
+        {
+          error: first?.message || "Validation failed",
+          details: parsed.error.flatten(),
+        },
         { status: 400 }
       );
     }
@@ -29,14 +35,25 @@ export async function POST(request: Request) {
       );
     }
 
+    const data = parsed.data;
+    const now = new Date();
+
     const showcause = await Showcause.create({
-      ...parsed.data,
-      status: "NEW",
+      ...data,
+      complaintSourceOther:
+        data.complaintSource === "others" ? data.complaintSourceOther : "",
       auditLog: [
         {
           action: "CREATED",
-          note: "Submitted via dashboard",
-          timestamp: new Date(),
+          note: `Record created via dashboard. Source: ${complaintSourceLabel(
+            data.complaintSource,
+            data.complaintSourceOther
+          )}. Initial action: ${
+            ACTION_LABELS[data.actionTaken] || data.actionTaken
+          }.`,
+          timestamp: now,
+          eventDate: data.complaintDate,
+          toValue: data.actionTaken,
         },
       ],
     });

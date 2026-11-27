@@ -13,14 +13,19 @@ function buildQueryString(filters: ShowcauseFilters): string {
   return params.toString();
 }
 
-export function useShowcauses(filters: ShowcauseFilters = {}) {
+export function useShowcauses(
+  filters: ShowcauseFilters = {},
+  options: { keepPreviousData?: boolean } = {}
+) {
   const query = buildQueryString(filters);
   const url = `/api/showcauses${query ? `?${query}` : ""}`;
 
-  const { data, error, isLoading, mutate } = useSWR<ShowcauseListResponse>(
-    url,
-    fetcher
-  );
+  // keepPreviousData: when filters change, keep showing the old rows (dimmed)
+  // instead of flashing skeletons on every keystroke.
+  const { data, error, isLoading, isValidating, mutate } =
+    useSWR<ShowcauseListResponse>(url, fetcher, {
+      keepPreviousData: options.keepPreviousData,
+    });
 
-  return { data, error, isLoading, mutate };
+  return { data, error, isLoading, isValidating, mutate };
 }

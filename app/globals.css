@@ -7,7 +7,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-noto-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -49,72 +49,77 @@
 }
 
 :root {
-  --background: #F7F6F3;
-  --foreground: #1a1a1a;
+  /* Government palette: navy primary, saffron & green accents */
+  --gov-navy: #0B3D91;
+  --gov-navy-dark: #072A66;
+  --gov-saffron: #FF9933;
+  --gov-green: #138808;
+  --background: #F3F5F9;
+  --foreground: #1F2937;
   --card: #ffffff;
-  --card-foreground: #1a1a1a;
+  --card-foreground: #1F2937;
   --popover: #ffffff;
-  --popover-foreground: #1a1a1a;
-  --primary: #E8725C;
+  --popover-foreground: #1F2937;
+  --primary: #0B3D91;
   --primary-foreground: #ffffff;
-  --secondary: #F0EFEC;
-  --secondary-foreground: #1a1a1a;
-  --muted: #F0EFEC;
-  --muted-foreground: #71717a;
-  --accent: #F0EFEC;
-  --accent-foreground: #1a1a1a;
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: #e8e6e1;
-  --input: #e8e6e1;
-  --ring: #E8725C;
-  --chart-1: #E8725C;
-  --chart-2: #5B8DEF;
-  --chart-3: #F4B942;
-  --chart-4: #7C6CF0;
-  --chart-5: #34C38F;
-  --radius: 0.75rem;
+  --secondary: #EEF2F8;
+  --secondary-foreground: #0B3D91;
+  --muted: #F1F4F8;
+  --muted-foreground: #5B6475;
+  --accent: #E8EEF8;
+  --accent-foreground: #0B3D91;
+  --destructive: #B91C1C;
+  --border: #D9DFE8;
+  --input: #C9D1DE;
+  --ring: #0B3D91;
+  --chart-1: #0B3D91;
+  --chart-2: #E67E22;
+  --chart-3: #138808;
+  --chart-4: #7C3AED;
+  --chart-5: #0891B2;
+  --radius: 0.375rem;
   --sidebar: #ffffff;
-  --sidebar-foreground: #1a1a1a;
-  --sidebar-primary: #E8725C;
+  --sidebar-foreground: #1F2937;
+  --sidebar-primary: #0B3D91;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #F0EFEC;
-  --sidebar-accent-foreground: #1a1a1a;
-  --sidebar-border: #e8e6e1;
-  --sidebar-ring: #E8725C;
+  --sidebar-accent: #EEF2F8;
+  --sidebar-accent-foreground: #0B3D91;
+  --sidebar-border: #D9DFE8;
+  --sidebar-ring: #0B3D91;
 }
 
 .dark {
-  --background: #1a1a1a;
-  --foreground: #f5f5f0;
-  --card: #262626;
-  --card-foreground: #f5f5f0;
-  --popover: #262626;
-  --popover-foreground: #f5f5f0;
-  --primary: #E8725C;
-  --primary-foreground: #ffffff;
-  --secondary: #333333;
-  --secondary-foreground: #f5f5f0;
-  --muted: #333333;
-  --muted-foreground: #a1a1aa;
-  --accent: #333333;
-  --accent-foreground: #f5f5f0;
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: #3a3a3a;
-  --input: #3a3a3a;
-  --ring: #E8725C;
-  --chart-1: #E8725C;
-  --chart-2: #5B8DEF;
-  --chart-3: #F4B942;
-  --chart-4: #7C6CF0;
-  --chart-5: #34C38F;
-  --sidebar: #262626;
-  --sidebar-foreground: #f5f5f0;
-  --sidebar-primary: #E8725C;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #333333;
-  --sidebar-accent-foreground: #f5f5f0;
-  --sidebar-border: #3a3a3a;
-  --sidebar-ring: #E8725C;
+  --background: #0F172A;
+  --foreground: #E5E7EB;
+  --card: #1E293B;
+  --card-foreground: #E5E7EB;
+  --popover: #1E293B;
+  --popover-foreground: #E5E7EB;
+  --primary: #5B8DEF;
+  --primary-foreground: #0F172A;
+  --secondary: #273449;
+  --secondary-foreground: #E5E7EB;
+  --muted: #273449;
+  --muted-foreground: #9CA3AF;
+  --accent: #273449;
+  --accent-foreground: #E5E7EB;
+  --destructive: #F87171;
+  --border: #334155;
+  --input: #334155;
+  --ring: #5B8DEF;
+  --chart-1: #5B8DEF;
+  --chart-2: #F59E0B;
+  --chart-3: #22C55E;
+  --chart-4: #A78BFA;
+  --chart-5: #22D3EE;
+  --sidebar: #1E293B;
+  --sidebar-foreground: #E5E7EB;
+  --sidebar-primary: #5B8DEF;
+  --sidebar-primary-foreground: #0F172A;
+  --sidebar-accent: #273449;
+  --sidebar-accent-foreground: #E5E7EB;
+  --sidebar-border: #334155;
+  --sidebar-ring: #5B8DEF;
 }
 
 @layer base {
@@ -127,4 +132,70 @@
   html {
     @apply font-sans;
   }
+}
+
+/* Tricolour accent strip used at the very top of the portal */
+.gov-tricolour {
+  background: linear-gradient(
+    to right,
+    var(--gov-saffron) 0 33.33%,
+    #ffffff 33.33% 66.66%,
+    var(--gov-green) 66.66% 100%
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Glassmorphism                                                       */
+/* Frosted panels need something behind them to frost: a soft, fixed   */
+/* wash of the portal colours (navy / saffron / green) sits under the  */
+/* page. Panels stay mostly opaque so text and charts keep contrast.   */
+/* ------------------------------------------------------------------ */
+:root {
+  --glass-bg: rgba(255, 255, 255, 0.64);
+  --glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.75);
+  --glass-edge: rgba(11, 61, 145, 0.10);
+  --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 10px 30px -12px rgba(11, 61, 145, 0.22);
+  --glass-blur: 18px;
+}
+
+body {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(55rem 38rem at -5% 0%, rgba(11, 61, 145, 0.30), transparent 62%),
+    radial-gradient(48rem 34rem at 105% 8%, rgba(255, 153, 51, 0.30), transparent 62%),
+    radial-gradient(50rem 36rem at 15% 95%, rgba(19, 136, 8, 0.20), transparent 62%),
+    radial-gradient(44rem 32rem at 90% 75%, rgba(31, 95, 196, 0.24), transparent 62%),
+    linear-gradient(160deg, #EEF3FB 0%, #F6F1EA 55%, #EEF5EF 100%);
+  background-attachment: fixed;
+}
+
+@utility glass {
+  background-color: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), 0 0 0 1px var(--glass-edge);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+}
+
+/* Header, menus and anything that floats over scrolling content. */
+@utility glass-strong {
+  background-color: var(--glass-bg-strong);
+  border-color: var(--glass-border);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+}
+
+/* No blur support, or the user asked the OS for less transparency: solid surfaces. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-bg: #ffffff; --glass-bg-strong: #ffffff; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass-bg: #ffffff; --glass-bg-strong: #ffffff; --glass-blur: 0px; }
+}
+
+@media print {
+  header, footer, nav, .no-print { display: none !important; }
+  body { background: #fff; }
+  .glass, .glass-strong { background: #fff !important; box-shadow: none !important; backdrop-filter: none !important; }
 }

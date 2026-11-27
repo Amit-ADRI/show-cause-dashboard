@@ -1,16 +1,15 @@
 import mongoose, { Schema, Document } from "mongoose";
 
-export enum ShowcauseStatus {
-  NEW = "NEW",
-  UNDER_REVIEW = "UNDER_REVIEW",
-  RESOLVED = "RESOLVED",
-  CLOSED = "CLOSED",
-}
-
 export interface IAuditEntry {
+  /** CREATED | STATUS_CHANGED | ACTION_UPDATED | NOTE_ADDED | UPDATED */
   action: string;
   note: string;
+  /** When the entry was recorded in the system. */
   timestamp: Date;
+  /** When the event actually happened (may be back-dated by the officer). */
+  eventDate?: Date;
+  fromValue?: string;
+  toValue?: string;
 }
 
 export interface IShowcause extends Document {
@@ -20,7 +19,9 @@ export interface IShowcause extends Document {
   remarks: string;
   requiredDocuments: string[];
   actionTaken: string;
-  status: ShowcauseStatus;
+  complaintSource: string;
+  complaintSourceOther: string;
+  complaintDate?: Date;
   sourceId: string;
   submittedAt: Date;
   auditLog: IAuditEntry[];
@@ -33,6 +34,9 @@ const auditEntrySchema = new Schema<IAuditEntry>(
     action: { type: String, required: true },
     note: { type: String, default: "" },
     timestamp: { type: Date, default: Date.now },
+    eventDate: { type: Date },
+    fromValue: { type: String },
+    toValue: { type: String },
   },
   { _id: false }
 );
@@ -45,12 +49,9 @@ const showcauseSchema = new Schema<IShowcause>(
     remarks: { type: String, required: true },
     requiredDocuments: { type: [String], default: [] },
     actionTaken: { type: String, required: true },
-    status: {
-      type: String,
-      enum: Object.values(ShowcauseStatus),
-      default: ShowcauseStatus.NEW,
-      index: true,
-    },
+    complaintSource: { type: String, default: "", index: true },
+    complaintSourceOther: { type: String, default: "", trim: true },
+    complaintDate: { type: Date },
     sourceId: { type: String, default: "" },
     submittedAt: { type: Date, required: true },
     auditLog: { type: [auditEntrySchema], default: [] },

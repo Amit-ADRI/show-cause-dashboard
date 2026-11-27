@@ -1,39 +1,49 @@
 "use client";
 
-import StatsCards from "@/components/dashboard/stats-cards";
-import StatusChart from "@/components/dashboard/status-chart";
-import DistrictChart from "@/components/dashboard/district-chart";
-import ActionChart from "@/components/dashboard/action-chart";
-import TrendChart from "@/components/dashboard/trend-chart";
+import Link from "next/link";
+import { FilePlus2, FileUp } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import PageHeader from "@/components/layout/page-header";
+import KpiStrip from "@/components/dashboard/kpi-strip";
+import MonthlyChart from "@/components/dashboard/monthly-chart";
+import { ActionBreakdown, DistrictBreakdown, SourceBreakdown } from "@/components/dashboard/breakdowns";
+import TopHospitals from "@/components/dashboard/top-hospitals";
 import RecentSubmissions from "@/components/dashboard/recent-submissions";
 
 export default function DashboardPage() {
   return (
-    <div className="space-y-6 sm:space-y-8">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Overview of all show cause notices
-        </p>
+    <div className="space-y-6">
+      <PageHeader
+        title="Dashboard"
+        description="Overview of show cause records of empanelled hospitals. Click any figure or bar to open the matching records."
+        actions={
+          <>
+            <Link href="/import" className={buttonVariants({ variant: "outline", size: "lg" })}>
+              <FileUp /> Bulk Upload
+            </Link>
+            <Link href="/submit" className={buttonVariants({ size: "lg" })}>
+              <FilePlus2 /> Add Record
+            </Link>
+          </>
+        }
+      />
+
+      <KpiStrip />
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <MonthlyChart className="lg:col-span-2" />
+        <SourceBreakdown />
       </div>
 
-      <StatsCards />
-
-      {/* Bento grid: trend takes 2/3, status pie takes 1/3 */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2">
-          <TrendChart />
-        </div>
-        <StatusChart />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <ActionBreakdown />
+        <DistrictBreakdown />
       </div>
 
-      {/* Second row: action + district side by side */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <ActionChart />
-        <DistrictChart />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <TopHospitals />
+        <RecentSubmissions />
       </div>
-
-      <RecentSubmissions />
     </div>
   );
 }

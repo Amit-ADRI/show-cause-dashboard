@@ -15,7 +15,11 @@ const API_KEY = "c8107110-e7ef-4f51-97b2-31a338035a1c";
  * Column mapping (adjust if your form columns differ):
  * A(0)=Timestamp, B(1)=Hospital Name, C(2)=Hospital ID,
  * D(3)=District, E(4)=Remarks,
- * F(5)=Required Documents, G(6)=Action Taken
+ * F(5)=Required Documents, G(6)=Action Taken,
+ * H(7)=Complaint Source  (optional – Grievance / Doctor / NAFU Triggers /
+ *                          Internal Triggers / Others; label or value accepted)
+ * I(8)=Complaint Date    (optional)
+ * J(9)=Specify Source    (optional – used when source is "Others")
  */
 
 function onFormSubmit(e) {
@@ -41,6 +45,9 @@ function onFormSubmit(e) {
           .filter(Boolean)
       : [],
     actionTaken: String(data[6] || "").trim(),
+    complaintSource: String(data[7] || "").trim(),
+    complaintDate: data[8] ? new Date(data[8]).toISOString() : "",
+    complaintSourceOther: String(data[9] || "").trim(),
     sourceId: sheet.getName() + "!A" + row,
   };
 

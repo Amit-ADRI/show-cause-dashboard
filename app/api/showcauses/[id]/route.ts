@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
-import Showcause from "@/lib/models/showcause";
+import Showcause, { IAuditEntry } from "@/lib/models/showcause";
 import { updateShowcauseSchema } from "@/lib/validations/showcause";
+import { ACTION_LABELS } from "@/lib/constants";
+
+function notFound() {
+  return NextResponse.json({ error: "Show cause not found" }, { status: 404 });
+}
 
 export async function GET(
   _request: NextRequest,
@@ -10,14 +16,10 @@ export async function GET(
   try {
     await connectDB();
     const { id } = await params;
-    const showcause = await Showcause.findById(id).lean();
+    if (!mongoose.isValidObjectId(id)) return notFound();
 
-    if (!showcause) {
-      return NextResponse.json(
-        { error: "Show cause not found" },
-        { status: 404 }
-      );
-    }
+    const showcause = await Showcause.findById(id).lean();
+    if (!showcause) return notFound();
 
     return NextResponse.json(showcause);
   } catch (error) {
@@ -36,6 +38,8 @@ export async function PATCH(
   try {
     await connectDB();
     const { id } = await params;
+    if (!mongoose.isValidObjectId(id)) return notFound();
+
     const body = await request.json();
     const parsed = updateShowcauseSchema.safeParse(body);
 
@@ -47,29 +51,56 @@ export async function PATCH(
     }
 
     const showcause = await Showcause.findById(id);
-    if (!showcause) {
-      return NextResponse.json(
-        { error: "Show cause not found" },
-        { status: 404 }
-      );
+    if (!showcause) return notFound();
+
+    const { actionTaken, remarks, auditNote, eventDate } = parsed.data;
+    const now = new Date();
+    const effective = eventDate ?? now;
+    const note = auditNote?.trim() ?? "";
+    const entries: IAuditEntry[] = [];
+
+    // Each changed field becomes its own timeline entry.
+    if (actionTaken && actionTaken !== showcause.actionTaken) {
+      entries.push({
+        action: "ACTION_UPDATED",
+        note:
+          note ||
+          `Action changed from ${ACTION_LABELS[showcause.actionTaken] || showcause.actionTaken} to ${ACTION_LABELS[actionTaken] || actionTaken}`,
+        timestamp: now,
+        eventDate: effective,
+        fromValue: showcause.actionTaken,
+        toValue: actionTaken,
+      });
+      showcause.actionTaken = actionTaken;
     }
 
-    const auditAction = parsed.data.status ? "STATUS_CHANGED" : "UPDATED";
-    const auditNote =
-      parsed.data.auditNote ||
-      (parsed.data.status
-        ? `Status changed from ${showcause.status} to ${parsed.data.status}`
-        : "Record updated");
+    if (remarks && remarks !== showcause.remarks) {
+      showcause.remarks = remarks;
+      entries.push({
+        action: "UPDATED",
+        note: "Remarks updated",
+        timestamp: now,
+        eventDate: effective,
+      });
+    }
 
-    if (parsed.data.status) showcause.status = parsed.data.status;
-    if (parsed.data.remarks) showcause.remarks = parsed.data.remarks;
+    // Nothing changed but a note was supplied -> record it as a note.
+    if (entries.length === 0) {
+      if (!note) {
+        return NextResponse.json(
+          { error: "No changes to save. Change a field or add a note." },
+          { status: 400 }
+        );
+      }
+      entries.push({
+        action: "NOTE_ADDED",
+        note,
+        timestamp: now,
+        eventDate: effective,
+      });
+    }
 
-    showcause.auditLog.push({
-      action: auditAction,
-      note: auditNote,
-      timestamp: new Date(),
-    });
-
+    showcause.auditLog.push(...entries);
     await showcause.save();
     return NextResponse.json(showcause);
   } catch (error) {

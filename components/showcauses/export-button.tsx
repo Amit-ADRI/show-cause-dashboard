@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ShowcauseFilters } from "@/types";
 
@@ -9,9 +10,9 @@ interface ExportButtonProps {
 }
 
 const formats = [
+  { value: "excel", label: "Excel (.xlsx)" },
   { value: "csv", label: "CSV" },
-  { value: "excel", label: "Excel" },
-  { value: "json", label: "JSON" },
+  { value: "json", label: "JSON (with timeline)" },
 ];
 
 export default function ExportButton({ filters }: ExportButtonProps) {
@@ -38,10 +39,11 @@ export default function ExportButton({ filters }: ExportButtonProps) {
     <div className="relative">
       <Button
         variant="outline"
-        size="sm"
+        size="lg"
         onClick={() => setOpen(!open)}
+        aria-expanded={open}
       >
-        Export ↓
+        <Download /> Export
       </Button>
       {open && (
         <>
@@ -49,7 +51,7 @@ export default function ExportButton({ filters }: ExportButtonProps) {
             className="fixed inset-0 z-40"
             onClick={() => setOpen(false)}
           />
-          <div className="absolute right-0 top-full mt-1 z-50 bg-popover border-0 rounded-xl shadow-[0_4px_16px_rgba(0,0,0,0.08)] py-1 min-w-30">
+          <div className="absolute right-0 top-full mt-1 z-50 glass glass-strong rounded-lg py-1 min-w-44">
             {formats.map((f) => (
               <button
                 key={f.value}
