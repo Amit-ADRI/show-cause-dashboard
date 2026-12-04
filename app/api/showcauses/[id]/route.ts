@@ -168,11 +168,15 @@ export async function PATCH(
 
       case "committee_review": {
         showcause.decision = "committee_review";
-        showcause.committeeReview = { findings: input.findings, reviewDate: input.reviewDate };
+        showcause.committeeReview = {
+          committeeName: input.committeeName,
+          findings: input.findings,
+          reviewDate: input.reviewDate,
+        };
         showcause.stage = "committee_review";
         entry = {
           action: "COMMITTEE_REVIEW",
-          note: `Referred to committee. Findings:\n${input.findings}`,
+          note: `Referred to ${input.committeeName}. Findings:\n${input.findings}`,
           timestamp: now,
           eventDate: input.reviewDate,
         };

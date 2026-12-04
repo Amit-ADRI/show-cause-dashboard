@@ -376,6 +376,7 @@ function ActionOrderForm({
 }
 
 function CommitteeReviewForm({ id, onSaved, onCancel, minDate = MIN_DATE }: StepFormProps) {
+  const [committeeName, setCommitteeName] = useState("");
   const [findings, setFindings] = useState("");
   const [reviewDate, setReviewDate] = useState(todayInputValue());
   const [errors, setErrors] = useState<Errors>({});
@@ -385,6 +386,7 @@ function CommitteeReviewForm({ id, onSaved, onCancel, minDate = MIN_DATE }: Step
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const fe: Errors = {};
+    if (!committeeName.trim()) fe.committeeName = "Committee name is required";
     if (!findings.trim()) fe.findings = "Committee findings are required";
     const d = dateProblem(reviewDate, minDate, "Review date");
     if (d) fe.reviewDate = d;
@@ -393,7 +395,7 @@ function CommitteeReviewForm({ id, onSaved, onCancel, minDate = MIN_DATE }: Step
 
     setLoading(true);
     setError(null);
-    const r = await saveStep(id, { step: "committee_review", findings, reviewDate });
+    const r = await saveStep(id, { step: "committee_review", committeeName, findings, reviewDate });
     setLoading(false);
     if (r.ok) onSaved();
     else {
@@ -404,6 +406,16 @@ function CommitteeReviewForm({ id, onSaved, onCancel, minDate = MIN_DATE }: Step
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
+      <Field label="Committee Name" required error={errors.committeeName}>
+        <Input
+          value={committeeName}
+          onChange={(e) => setCommitteeName(e.target.value)}
+          maxLength={LIMITS.name}
+          placeholder="e.g. District Grievance Redressal Committee, Patna"
+          className="h-9"
+          aria-invalid={!!errors.committeeName}
+        />
+      </Field>
       <Field label="Review Date" required error={errors.reviewDate} className="sm:max-w-xs">
         <Input
           type="date"
@@ -847,6 +859,9 @@ export function WorkflowSteps({ data }: { data: Showcause }) {
         {data.decision && <Detail label="Course">{DECISION_LABELS[data.decision] || data.decision}</Detail>}
         {data.committeeReview && (
           <>
+            {data.committeeReview.committeeName && (
+              <Detail label="Committee">{data.committeeReview.committeeName}</Detail>
+            )}
             <Detail label="Review date">{formatDate(data.committeeReview.reviewDate)}</Detail>
             <Detail label="Findings">{data.committeeReview.findings}</Detail>
           </>

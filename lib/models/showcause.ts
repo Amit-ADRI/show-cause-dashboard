@@ -20,6 +20,8 @@ export interface IReply {
 }
 
 export interface ICommitteeReview {
+  /** Committee the case was referred to. */
+  committeeName: string;
   findings: string;
   reviewDate: Date;
 }
@@ -93,6 +95,7 @@ const replySchema = new Schema<IReply>(
 
 const committeeReviewSchema = new Schema<ICommitteeReview>(
   {
+    committeeName: { type: String, default: "", trim: true },
     findings: { type: String, required: true },
     reviewDate: { type: Date, required: true },
   },

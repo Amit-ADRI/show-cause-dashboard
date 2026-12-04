@@ -47,7 +47,8 @@ function replyText(r?: Reply) {
 }
 
 function reviewText(c?: CommitteeReview) {
-  return c ? `${day(c.reviewDate)}: ${c.findings}` : "";
+  if (!c) return "";
+  return `${c.committeeName ? `${c.committeeName}, ` : ""}${day(c.reviewDate)}: ${c.findings}`;
 }
 
 function ordersText(orders?: ActionOrder[]) {

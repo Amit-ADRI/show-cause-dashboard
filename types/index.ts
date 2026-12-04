@@ -14,6 +14,7 @@ export interface Reply {
 }
 
 export interface CommitteeReview {
+  committeeName?: string;
   findings: string;
   reviewDate: string;
 }

@@ -171,6 +171,7 @@ export const updateShowcauseSchema = z.discriminatedUnion("step", [
   /** Decision: refer to committee, with its findings. */
   z.object({
     step: z.literal("committee_review"),
+    committeeName: requiredText("Committee name is required", LIMITS.name),
     findings: requiredText("Committee findings are required"),
     reviewDate: requiredDate("Review date"),
   }),
