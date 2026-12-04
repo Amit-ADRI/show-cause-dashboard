@@ -8,6 +8,7 @@ import type { ShowcauseFilters } from "@/types";
 export const DEFAULT_FILTERS: ShowcauseFilters = {
   search: "",
   actionTaken: "",
+  stage: "",
   complaintSource: "",
   district: "",
   startDate: "",
@@ -21,6 +22,7 @@ export const DEFAULT_FILTERS: ShowcauseFilters = {
 const STRING_KEYS = [
   "search",
   "actionTaken",
+  "stage",
   "complaintSource",
   "district",
   "startDate",
@@ -32,6 +34,7 @@ const STRING_KEYS = [
 export const NARROWING_KEYS = [
   "search",
   "actionTaken",
+  "stage",
   "complaintSource",
   "district",
   "startDate",

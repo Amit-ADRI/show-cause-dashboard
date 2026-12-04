@@ -29,7 +29,7 @@ import {
   type ImportRow,
   type RowResult,
 } from "@/lib/bulk-import";
-import { cn, noticeRef } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { downloadProblemRows, downloadTemplate, parseSpreadsheet, type ParsedFile } from "@/components/import/spreadsheet";
 
 type Stage = "upload" | "review" | "done";
@@ -62,7 +62,7 @@ function flagCrossChunkDuplicates(rows: ImportRow[], results: Map<number, RowRes
   for (const r of rows) {
     const res = results.get(r.rowNumber);
     if (!res?.ok) continue;
-    const key = duplicateKey(r.hospitalId ?? "", parseImportDate(r.complaintDate) ?? "", normaliseAction(r.actionTaken) ?? "");
+    const key = duplicateKey(r.hospitalId ?? "", parseImportDate(r.complaintDate) ?? "", normaliseAction(r.actionTaken) ?? "show_cause");
     const first = seen.get(key);
     if (first !== undefined) {
       results.set(r.rowNumber, {
@@ -440,7 +440,7 @@ export default function ImportPage() {
                               <div className="text-xs text-muted-foreground font-mono">{r.hospitalId}</div>
                             </td>
                             <td className="px-3 py-2 hidden md:table-cell">{r.district}</td>
-                            <td className="px-3 py-2 hidden lg:table-cell">{r.actionTaken}</td>
+                            <td className="px-3 py-2 hidden lg:table-cell">{r.actionTaken || "Show Cause"}</td>
                             <td className="px-3 py-2 hidden lg:table-cell whitespace-nowrap">{r.complaintDate}</td>
                             <td className="px-3 py-2 min-w-48">
                               <RowOutcome res={res} stage={stage} includeDuplicates={includeDuplicates} />
@@ -523,7 +523,7 @@ function RowOutcome({
   if (res.createdId) {
     return (
       <Link href={`/records/${res.createdId}`} target="_blank" className="inline-flex items-center gap-1 text-xs font-medium text-green-700 hover:underline">
-        <CheckCircle2 className="size-3.5" /> Added {noticeRef(res.createdId)}
+        <CheckCircle2 className="size-3.5" /> Added · view record
       </Link>
     );
   }
@@ -546,9 +546,9 @@ function RowOutcome({
       <div className="flex items-start gap-1.5 text-xs text-amber-800">
         <TriangleAlert className="size-3.5 mt-0.5 shrink-0" />
         <span>
-          Matches existing{" "}
-          <Link href={`/records/${res.existingId}`} target="_blank" className="font-mono underline">
-            {noticeRef(res.existingId!)}
+          Matches an{" "}
+          <Link href={`/records/${res.existingId}`} target="_blank" className="underline">
+            existing record
           </Link>
           {stage === "done" ? " (skipped)" : includeDuplicates ? " (will import)" : " (will skip)"}
         </span>

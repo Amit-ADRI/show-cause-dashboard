@@ -18,8 +18,7 @@ import Panel from "@/components/layout/panel";
 import EmptyState from "@/components/common/empty-state";
 import SearchBar from "@/components/showcauses/search-bar";
 import { useHospitals } from "@/hooks/use-hospitals";
-import { ACTION_LABELS } from "@/lib/constants";
-import { formatDate, timeAgo } from "@/lib/utils";
+import { actionsLabel, formatDate, timeAgo } from "@/lib/utils";
 
 export default function HospitalsPage() {
   const [search, setSearch] = useState("");
@@ -94,7 +93,7 @@ export default function HospitalsPage() {
                       <TableCell className="hidden sm:table-cell">{h.district}</TableCell>
                       <TableCell className="text-center tabular-nums font-semibold">{h.totalNotices}</TableCell>
                       <TableCell className="hidden lg:table-cell text-muted-foreground">
-                        {ACTION_LABELS[h.latestAction] || h.latestAction}
+                        {actionsLabel(h.latestAction)}
                       </TableCell>
                       <TableCell className="hidden md:table-cell">
                         {formatDate(h.lastComplaintDate)}

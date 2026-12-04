@@ -2,7 +2,7 @@
 
 import { use } from "react";
 import Link from "next/link";
-import { Building2, History, Printer, SquarePen } from "lucide-react";
+import { Building2, History, ListChecks, MessageSquarePlus, Printer } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import PageHeader from "@/components/layout/page-header";
@@ -11,8 +11,8 @@ import EmptyState from "@/components/common/empty-state";
 import Timeline from "@/components/timeline/timeline";
 import { useShowcause } from "@/hooks/use-showcause";
 import DetailCard from "@/components/showcause-detail/detail-card";
-import CaseUpdateForm from "@/components/showcause-detail/case-update-form";
-import { noticeRef } from "@/lib/utils";
+import { NextStepForm, NoteForm, StageBadge, WorkflowSteps } from "@/components/showcause-detail/case-workflow";
+import { stageOf } from "@/lib/utils";
 
 export default function ShowcauseDetailPage({
   params,
@@ -51,9 +51,9 @@ export default function ShowcauseDetailPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Show Cause Record ${noticeRef(data._id)}`}
+        title={data.letterNumber ? `Show Cause – Letter No. ${data.letterNumber}` : "Show Cause Record"}
         description={`${data.hospitalName} · ${data.district}`}
-        breadcrumbs={[{ label: "Records", href: "/records" }, { label: noticeRef(data._id) }]}
+        breadcrumbs={[{ label: "Records", href: "/records" }, { label: data.letterNumber || data.hospitalName }]}
         actions={
           <>
             <Link
@@ -71,14 +71,33 @@ export default function ShowcauseDetailPage({
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
         <div className="lg:col-span-3 space-y-6">
-          <DetailCard data={data} />
-          <Panel title="Update Action Taken" icon={<SquarePen className="size-4" />} className="no-print">
-            <CaseUpdateForm notice={data} onUpdated={() => mutate()} />
+          <Panel
+            title="Case Progress"
+            icon={<ListChecks className="size-4" />}
+            action={<StageBadge stage={stageOf(data)} />}
+          >
+            <div className="space-y-5">
+              <WorkflowSteps data={data} />
+              <div className="no-print border-t border-border pt-5">
+                <NextStepForm data={data} onUpdated={() => mutate()} />
+              </div>
+            </div>
+          </Panel>
+          <Panel title="Add Note" icon={<MessageSquarePlus className="size-4" />} className="no-print">
+            <NoteForm
+              id={data._id}
+              onUpdated={() => mutate()}
+              minDate={data.letterDate ? data.letterDate.slice(0, 10) : undefined}
+            />
           </Panel>
         </div>
-        <Panel title="Case Timeline" icon={<History className="size-4" />} className="lg:col-span-2">
-          <Timeline items={(data.auditLog ?? []).map((entry) => ({ entry }))} />
-        </Panel>
+        {/* Reference information beside the work area. */}
+        <div className="lg:col-span-2 space-y-6">
+          <DetailCard data={data} />
+          <Panel title="Case Timeline" icon={<History className="size-4" />}>
+            <Timeline items={(data.auditLog ?? []).map((entry) => ({ entry }))} />
+          </Panel>
+        </div>
       </div>
     </div>
   );

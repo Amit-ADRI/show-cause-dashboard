@@ -16,8 +16,9 @@ import {
 } from "@/components/ui/select";
 import PageHeader from "@/components/layout/page-header";
 import Panel from "@/components/layout/panel";
-import { ACTION_OPTIONS, COMPLAINT_SOURCE_OPTIONS } from "@/lib/constants";
-import { noticeRef, todayInputValue } from "@/lib/utils";
+import { COMPLAINT_SOURCE_OPTIONS, INITIAL_ACTION_OPTIONS, SHOW_CAUSE } from "@/lib/constants";
+import { todayInputValue } from "@/lib/utils";
+import { LIMITS, MIN_DATE } from "@/lib/validations/showcause";
 import HospitalLookup from "@/components/submit/hospital-lookup";
 import HospitalMatch from "@/components/submit/hospital-match";
 import type { HospitalSummary } from "@/types";
@@ -29,6 +30,8 @@ type FormState = {
   complaintSource: string;
   complaintSourceOther: string;
   complaintDate: string;
+  letterNumber: string;
+  letterDate: string;
   actionTaken: string;
   remarks: string;
   requiredDocuments: string;
@@ -40,8 +43,10 @@ const emptyForm = (): FormState => ({
   district: "",
   complaintSource: "",
   complaintSourceOther: "",
-  complaintDate: todayInputValue(),
-  actionTaken: "",
+  complaintDate: "",
+  letterNumber: "",
+  letterDate: todayInputValue(),
+  actionTaken: SHOW_CAUSE,
   remarks: "",
   requiredDocuments: "",
 });
@@ -85,7 +90,7 @@ function SubmitForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ id: string; hospitalId: string } | null>(null);
+  const [created, setCreated] = useState<{ id: string; hospitalId: string; letterNumber: string } | null>(null);
 
 
   const set = (name: keyof FormState, value: string) => {
@@ -111,15 +116,20 @@ function SubmitForm() {
     const e: Record<string, string> = {};
     if (!form.hospitalName.trim()) e.hospitalName = "Hospital name is required";
     if (!form.hospitalId.trim()) e.hospitalId = "Hospital ID is required";
+    else if (form.hospitalId.includes("%")) e.hospitalId = "Hospital ID cannot contain %";
     if (!form.district.trim()) e.district = "District is required";
-    if (!form.complaintSource) e.complaintSource = "Select the complaint source";
     if (form.complaintSource === "others" && !form.complaintSourceOther.trim())
       e.complaintSourceOther = "Please specify the source";
-    if (!form.complaintDate) e.complaintDate = "Complaint date is required";
-    else if (form.complaintDate > todayInputValue())
+    if (form.complaintDate && form.complaintDate > todayInputValue())
       e.complaintDate = "Date cannot be in the future";
-    if (!form.actionTaken) e.actionTaken = "Select the action taken";
-    if (!form.remarks.trim()) e.remarks = "Remarks are required";
+    if (!form.letterNumber.trim()) e.letterNumber = "Letter number is required";
+    if (!form.letterDate) e.letterDate = "Letter date is required";
+    else if (form.letterDate > todayInputValue()) e.letterDate = "Date cannot be in the future";
+    else if (form.letterDate < MIN_DATE) e.letterDate = "Date is too far in the past. Check the year.";
+    if (form.complaintDate && form.complaintDate < MIN_DATE)
+      e.complaintDate = "Date is too far in the past. Check the year.";
+    else if (!e.complaintDate && form.complaintDate && form.letterDate && form.complaintDate > form.letterDate)
+      e.complaintDate = "Complaint date cannot be after the letter date";
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -127,7 +137,15 @@ function SubmitForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setServerError(null);
-    if (!validate()) return;
+    if (!validate()) {
+      // Take the officer to the first field that needs attention (after the error state renders).
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>('form [aria-invalid="true"]');
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+        el?.focus({ preventScroll: true });
+      });
+      return;
+    }
     setLoading(true);
 
     try {
@@ -153,7 +171,7 @@ function SubmitForm() {
         throw new Error(data.error || "Submission failed");
       }
 
-      setCreated({ id: data._id, hospitalId: data.hospitalId });
+      setCreated({ id: data._id, hospitalId: data.hospitalId, letterNumber: data.letterNumber });
       setForm(emptyForm());
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
@@ -183,7 +201,7 @@ function SubmitForm() {
             <div>
               <p className="font-semibold text-sm">Record saved successfully</p>
               <p className="text-xs mt-0.5">
-                Reference No. <span className="font-mono font-semibold">{noticeRef(created.id)}</span>
+                Letter No. <span className="font-mono font-semibold">{created.letterNumber}</span>
               </p>
             </div>
           </div>
@@ -217,13 +235,13 @@ function SubmitForm() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Hospital Name" required error={errors.hospitalName} className="sm:col-span-2">
-              <Input name="hospitalName" value={form.hospitalName} onChange={onInput} placeholder="e.g. District Hospital Patna" aria-invalid={!!errors.hospitalName} />
+              <Input name="hospitalName" maxLength={LIMITS.name} value={form.hospitalName} onChange={onInput} placeholder="e.g. District Hospital Patna" aria-invalid={!!errors.hospitalName} />
             </Field>
             <Field label="Hospital ID" required error={errors.hospitalId}>
-              <Input name="hospitalId" value={form.hospitalId} onChange={onInput} placeholder="e.g. HOS-001" aria-invalid={!!errors.hospitalId} />
+              <Input name="hospitalId" maxLength={LIMITS.hospitalId} value={form.hospitalId} onChange={onInput} placeholder="e.g. HOS-001" aria-invalid={!!errors.hospitalId} />
             </Field>
             <Field label="District" required error={errors.district}>
-              <Input name="district" value={form.district} onChange={onInput} placeholder="e.g. Patna" aria-invalid={!!errors.district} />
+              <Input name="district" maxLength={LIMITS.district} value={form.district} onChange={onInput} placeholder="e.g. Patna" aria-invalid={!!errors.district} />
             </Field>
             <div className="sm:col-span-2 empty:hidden">
               <HospitalMatch
@@ -238,8 +256,8 @@ function SubmitForm() {
 
         <Panel title="2. Complaint Details" icon={<Inbox className="size-4" />}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Complaint Source" required error={errors.complaintSource}>
-              <Select value={form.complaintSource} onValueChange={(v) => set("complaintSource", v ?? "")}>
+            <Field label="Complaint Source" hint="optional" error={errors.complaintSource}>
+              <Select value={form.complaintSource} items={COMPLAINT_SOURCE_OPTIONS} onValueChange={(v) => set("complaintSource", v ?? "")}>
                 <SelectTrigger className="w-full h-9" aria-invalid={!!errors.complaintSource}>
                   <SelectValue placeholder="Select source..." />
                 </SelectTrigger>
@@ -252,12 +270,12 @@ function SubmitForm() {
                 </SelectContent>
               </Select>
             </Field>
-            <Field label="Complaint Date" required error={errors.complaintDate}>
+            <Field label="Complaint Date" hint="optional" error={errors.complaintDate}>
               <Input
                 type="date"
                 name="complaintDate"
                 value={form.complaintDate}
-                max={todayInputValue()}
+                min={MIN_DATE} max={todayInputValue()}
                 onChange={onInput}
                 aria-invalid={!!errors.complaintDate}
               />
@@ -266,6 +284,7 @@ function SubmitForm() {
               <Field label="Specify Source" required error={errors.complaintSourceOther} className="sm:col-span-2">
                 <Input
                   name="complaintSourceOther"
+                  maxLength={LIMITS.name}
                   value={form.complaintSourceOther}
                   onChange={onInput}
                   placeholder="e.g. Media report, Field inspection"
@@ -276,15 +295,20 @@ function SubmitForm() {
           </div>
         </Panel>
 
-        <Panel title="3. Action & Remarks" icon={<Gavel className="size-4" />}>
-          <div className="space-y-4">
-            <Field label="Action Taken" required error={errors.actionTaken}>
-              <Select value={form.actionTaken} onValueChange={(v) => set("actionTaken", v ?? "")}>
-                <SelectTrigger className="w-full h-9" aria-invalid={!!errors.actionTaken}>
-                  <SelectValue placeholder="Select action..." />
+        <Panel title="3. Action / Remarks" icon={<Gavel className="size-4" />}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field
+              label="Action Taken"
+              required
+              className="sm:col-span-2"
+              hint="further actions are recorded on the record after the reply"
+            >
+              <Select value={form.actionTaken} items={INITIAL_ACTION_OPTIONS} onValueChange={(v) => set("actionTaken", v ?? SHOW_CAUSE)}>
+                <SelectTrigger className="w-full h-9">
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {ACTION_OPTIONS.map((o) => (
+                  {INITIAL_ACTION_OPTIONS.map((o) => (
                     <SelectItem key={o.value} value={o.value}>
                       {o.label}
                     </SelectItem>
@@ -292,10 +316,30 @@ function SubmitForm() {
                 </SelectContent>
               </Select>
             </Field>
-            <Field label="Remarks" required error={errors.remarks}>
-              <Textarea name="remarks" value={form.remarks} onChange={onInput} placeholder="Describe the issue / grounds for the show cause..." rows={4} aria-invalid={!!errors.remarks} />
+            <Field label="Letter Number" required error={errors.letterNumber}>
+              <Input
+                name="letterNumber"
+                maxLength={LIMITS.letterNumber}
+                value={form.letterNumber}
+                onChange={onInput}
+                placeholder="e.g. SHA/GRV/2026/101"
+                aria-invalid={!!errors.letterNumber}
+              />
             </Field>
-            <Field label="Required Documents" hint="optional, comma-separated">
+            <Field label="Letter Date" required error={errors.letterDate}>
+              <Input
+                type="date"
+                name="letterDate"
+                value={form.letterDate}
+                min={MIN_DATE} max={todayInputValue()}
+                onChange={onInput}
+                aria-invalid={!!errors.letterDate}
+              />
+            </Field>
+            <Field label="Action / Remarks" hint="optional" error={errors.remarks} className="sm:col-span-2">
+              <Textarea name="remarks" maxLength={LIMITS.text} value={form.remarks} onChange={onInput} placeholder="Grounds for the show cause / details of the issue..." rows={4} aria-invalid={!!errors.remarks} />
+            </Field>
+            <Field label="Required Documents" hint="optional, comma-separated" className="sm:col-span-2">
               <Input name="requiredDocuments" value={form.requiredDocuments} onChange={onInput} placeholder="e.g. Inspection Report, License Copy" />
             </Field>
           </div>

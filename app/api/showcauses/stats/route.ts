@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import Showcause from "@/lib/models/showcause";
+import { STAGE_OPTIONS } from "@/lib/constants";
+
+const STAGE_ORDER: string[] = STAGE_OPTIONS.map((s) => s.value);
 
 /** Dates are bucketed in Indian time so a record entered at 1 a.m. IST lands on the right day. */
 const TZ = "Asia/Kolkata";
@@ -47,6 +50,7 @@ export async function GET() {
       thisMonth,
       byDistrictAgg,
       byActionAgg,
+      byStageAgg,
       bySourceAgg,
       dailyTrendAgg,
       monthlyAgg,
@@ -62,8 +66,14 @@ export async function GET() {
         { $sort: { count: -1, _id: 1 } },
         { $limit: 15 },
       ]),
+      // A record with several actions counts once under each of them.
       Showcause.aggregate([
+        { $unwind: "$actionTaken" },
         { $group: { _id: "$actionTaken", count: { $sum: 1 } } },
+        { $sort: { count: -1, _id: 1 } },
+      ]),
+      Showcause.aggregate([
+        { $group: { _id: "$stage", count: { $sum: 1 } } },
         { $sort: { count: -1, _id: 1 } },
       ]),
       Showcause.aggregate([
@@ -122,6 +132,9 @@ export async function GET() {
       thisMonth,
       byDistrict: byDistrictAgg.map((i: Row) => ({ district: i._id, count: i.count })),
       byAction: byActionAgg.map((i: Row) => ({ action: i._id, count: i.count })),
+      byStage: (byStageAgg as Row[])
+        .sort((a, b) => STAGE_ORDER.indexOf(a._id ?? "") - STAGE_ORDER.indexOf(b._id ?? ""))
+        .map((i) => ({ stage: i._id ?? "awaiting_reply", count: i.count })),
       bySource: bySourceAgg.map((i: Row) => ({ source: i._id || "unspecified", count: i.count })),
       dailyTrend,
       monthlyTrend,

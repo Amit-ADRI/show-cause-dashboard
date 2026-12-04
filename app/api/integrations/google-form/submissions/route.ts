@@ -3,6 +3,9 @@ import { connectDB } from "@/lib/db";
 import Showcause from "@/lib/models/showcause";
 import { createShowcauseSchema } from "@/lib/validations/showcause";
 import { verifyApiKey } from "@/lib/api-key";
+import { readJson } from "@/lib/api";
+import { normaliseAction } from "@/lib/bulk-import";
+import { SHOW_CAUSE } from "@/lib/constants";
 
 export async function POST(request: Request) {
   if (!verifyApiKey(request)) {
@@ -10,8 +13,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json();
-    const parsed = createShowcauseSchema.safeParse(body);
+    const json = await readJson(request);
+    if (!json.ok) return json.response;
+    const parsed = createShowcauseSchema.safeParse(json.body);
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -35,15 +39,27 @@ export async function POST(request: Request) {
       );
     }
 
+    // A known final action (e.g. "Stop Payment") is stored by its code; anything else
+    // (blank, "Show Cause", or free text from older forms) starts the show cause workflow.
+    const action = normaliseAction(parsed.data.actionTaken);
+    const isFinal = !!action && action !== SHOW_CAUSE;
+    const actionTaken = isFinal
+      ? [action]
+      : parsed.data.actionTaken && !action
+        ? [parsed.data.actionTaken]
+        : [SHOW_CAUSE];
+
     const showcause = await Showcause.create({
       ...parsed.data,
       complaintSource: parsed.data.complaintSource ?? "",
+      actionTaken,
+      stage: isFinal ? "action_taken" : "awaiting_reply",
       auditLog: [
         {
           action: "CREATED",
           note: "Record created via Google Form",
-          eventDate: parsed.data.complaintDate,
-          toValue: parsed.data.actionTaken,
+          eventDate: parsed.data.letterDate ?? parsed.data.complaintDate,
+          toValue: actionTaken.join(","),
           timestamp: new Date(),
         },
       ],

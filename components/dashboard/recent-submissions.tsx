@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { ListChecks } from "lucide-react";
 import { useShowcauses } from "@/hooks/use-showcauses";
-import { complaintSourceLabel, formatDate, noticeRef, timeAgo } from "@/lib/utils";
-import { ACTION_LABELS } from "@/lib/constants";
+import { currentActionLabel, complaintSourceLabel, formatDate, timeAgo, letterLabel } from "@/lib/utils";
 import ChartCard from "./chart-card";
 
 export default function RecentSubmissions({ className }: { className?: string }) {
@@ -42,8 +41,8 @@ export default function RecentSubmissions({ className }: { className?: string })
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                  <span className="font-mono">{noticeRef(item._id)}</span> · {item.district} ·{" "}
-                  {ACTION_LABELS[item.actionTaken] || item.actionTaken} ·{" "}
+                  <span className="font-mono">{letterLabel(item)}</span> · {item.district} ·{" "}
+                  {currentActionLabel(item)} ·{" "}
                   {complaintSourceLabel(item.complaintSource, item.complaintSourceOther)}
                 </p>
               </div>

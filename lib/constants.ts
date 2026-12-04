@@ -9,20 +9,81 @@ export const ORG = {
   footerNote: "For official use only. Information on this portal is confidential.",
 };
 
+/** Every record starts at this stage: a show cause letter has been issued. */
+export const SHOW_CAUSE = "show_cause";
+
+/** The only action offered when a record is first added. */
+export const INITIAL_ACTION_OPTIONS = [
+  { value: SHOW_CAUSE, label: "Show Cause" },
+] as const;
+
+/** Punitive actions that can be ordered (several at once) after reply / committee review. */
 export const ACTION_OPTIONS = [
-  { value: "reply_to_committee_report", label: "Reply to Committee Report" },
-  { value: "suspension", label: "Suspension" },
-  { value: "revoke", label: "Revoke" },
   { value: "fir", label: "FIR" },
+  { value: "suspension", label: "Suspension" },
   { value: "penalty", label: "Penalty" },
-  { value: "blacklist", label: "Blacklist" },
-  { value: "di_empaneled", label: "Di Empaneled" },
+  { value: "de_empanelled", label: "De-empanelled" },
   { value: "stop_payment", label: "Stop Payment" },
 ] as const;
 
-export const ACTION_LABELS: Record<string, string> = Object.fromEntries(
-  ACTION_OPTIONS.map((o) => [o.value, o.label])
+/**
+ * Revokes an earlier suspension. Offered only as a further action on a case that
+ * currently has Suspension; it replaces Suspension in the case's current actions.
+ */
+export const REVOKE = "revoke";
+export const REVOKE_OPTION = { value: REVOKE, label: "Revoke" } as const;
+
+/** Every code an action order may contain (revoke is further restricted by the API). */
+export const ACTION_VALUES: [string, ...string[]] = [REVOKE, ...ACTION_OPTIONS.map((o) => o.value)];
+
+/** Values used by older records. Still shown and filterable, no longer offered for new entries. */
+const LEGACY_ACTION_OPTIONS = [
+  { value: "reply_to_committee_report", label: "Reply to Committee Report" },
+  { value: "blacklist", label: "Blacklist" },
+] as const;
+
+/** Everything that can appear in `actionTaken` (used by filters and bulk upload). */
+export const ALL_ACTION_OPTIONS = [
+  ...INITIAL_ACTION_OPTIONS,
+  ...ACTION_OPTIONS,
+  REVOKE_OPTION,
+  ...LEGACY_ACTION_OPTIONS,
+] as const;
+
+export const ACTION_LABELS: Record<string, string> = {
+  ...Object.fromEntries(ALL_ACTION_OPTIONS.map((o) => [o.value, o.label])),
+  // Old misspelt code, renamed to de_empanelled by the startup migration.
+  di_empaneled: "De-empanelled",
+};
+
+/* ------------------------------------------------------------------ */
+/* Case workflow                                                       */
+/*   Show cause issued -> reply (yes/no) -> direct action              */
+/*                                       -> committee review -> action */
+/* ------------------------------------------------------------------ */
+
+export const STAGE_OPTIONS = [
+  { value: "awaiting_reply", label: "Awaiting Reply", color: "#B45309" },
+  { value: "decision_pending", label: "Decision Pending", color: "#1D4ED8" },
+  { value: "committee_review", label: "Committee Reviewed", color: "#7C3AED" },
+  { value: "action_taken", label: "Action Taken", color: "#138808" },
+  { value: "closed", label: "Closed", color: "#475569" },
+] as const;
+
+export type Stage = (typeof STAGE_OPTIONS)[number]["value"];
+
+export const STAGE_LABELS: Record<string, string> = Object.fromEntries(
+  STAGE_OPTIONS.map((o) => [o.value, o.label])
 );
+
+export const STAGE_COLORS: Record<string, string> = Object.fromEntries(
+  STAGE_OPTIONS.map((o) => [o.value, o.color])
+);
+
+export const DECISION_LABELS: Record<string, string> = {
+  direct_action: "Direct Action",
+  committee_review: "Committee Review",
+};
 
 export const COMPLAINT_SOURCE_OPTIONS = [
   { value: "grievance", label: "Grievance" },
@@ -44,7 +105,12 @@ export const COMPLAINT_SOURCE_LABELS: Record<string, string> = Object.fromEntrie
 export const EVENT_LABELS: Record<string, string> = {
   CREATED: "Record Created",
   STATUS_CHANGED: "Status Changed (old entry)",
-  ACTION_UPDATED: "Action Taken Updated",
+  REPLY_RECORDED: "Reply Status Recorded",
+  COMMITTEE_REVIEW: "Committee Review",
+  DIRECT_ACTION: "Direct Action Taken",
+  ACTION_UPDATED: "Action Taken",
+  CLOSED: "Case Closed",
+  REOPENED: "Case Reopened",
   NOTE_ADDED: "Note Added",
   UPDATED: "Record Updated",
 };

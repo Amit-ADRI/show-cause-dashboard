@@ -17,10 +17,9 @@ import PageHeader from "@/components/layout/page-header";
 import Panel from "@/components/layout/panel";
 import EmptyState from "@/components/common/empty-state";
 import Timeline, { type TimelineItem } from "@/components/timeline/timeline";
-import CaseUpdateForm from "@/components/showcause-detail/case-update-form";
+import { NextStepForm, StageBadge } from "@/components/showcause-detail/case-workflow";
 import { useHospital } from "@/hooks/use-hospitals";
-import { ACTION_LABELS } from "@/lib/constants";
-import { complaintSourceLabel, formatDate, noticeRef, safeDecode } from "@/lib/utils";
+import { actionsLabel, currentActionLabel, complaintSourceLabel, formatDate, safeDecode, stageOf, letterLabel } from "@/lib/utils";
 import type { Showcause } from "@/types";
 
 function Stat({ label, value, accent }: { label: string; value: React.ReactNode; accent: string }) {
@@ -40,11 +39,17 @@ function NoticeCard({ notice, onUpdated }: { notice: Showcause; onUpdated: () =>
       <div className="p-3 sm:p-4 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <Link href={`/records/${notice._id}`} className="font-mono text-sm font-semibold text-primary hover:underline">
-            {noticeRef(notice._id)}
+            {letterLabel(notice)}
           </Link>
-          <span className="text-xs text-muted-foreground ml-auto">
-            Complaint: {notice.complaintDate ? formatDate(notice.complaintDate) : formatDate(notice.submittedAt)}
-          </span>
+          {notice.letterDate && (
+            <span className="text-xs text-muted-foreground">{formatDate(notice.letterDate)}</span>
+          )}
+          <StageBadge stage={stageOf(notice)} />
+          {notice.complaintDate && (
+            <span className="text-xs text-muted-foreground ml-auto">
+              Complaint: {formatDate(notice.complaintDate)}
+            </span>
+          )}
         </div>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-sm">
           <div>
@@ -53,13 +58,13 @@ function NoticeCard({ notice, onUpdated }: { notice: Showcause; onUpdated: () =>
           </div>
           <div>
             <dt className="inline text-muted-foreground">Action: </dt>
-            <dd className="inline font-medium">{ACTION_LABELS[notice.actionTaken] || notice.actionTaken}</dd>
+            <dd className="inline font-medium">{currentActionLabel(notice)}</dd>
           </div>
         </dl>
-        <p className="text-sm text-muted-foreground line-clamp-2">{notice.remarks}</p>
+        {notice.remarks && <p className="text-sm text-muted-foreground line-clamp-2">{notice.remarks}</p>}
         <div className="flex flex-wrap gap-2 pt-1 no-print">
           <Button variant={open ? "secondary" : "outline"} size="sm" onClick={() => setOpen((o) => !o)}>
-            {open ? <ChevronUp /> : <ChevronDown />} Update action taken
+            {open ? <ChevronUp /> : <ChevronDown />} Update case progress
           </Button>
           <Link href={`/records/${notice._id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
             Full details <ExternalLink />
@@ -68,7 +73,7 @@ function NoticeCard({ notice, onUpdated }: { notice: Showcause; onUpdated: () =>
       </div>
       {open && (
         <div className="border-t border-border bg-secondary/40 p-3 sm:p-4">
-          <CaseUpdateForm notice={notice} onUpdated={onUpdated} compact />
+          <NextStepForm data={notice} onUpdated={onUpdated} />
         </div>
       )}
     </div>
@@ -89,7 +94,7 @@ export default function HospitalProfilePage({
       (data?.notices ?? []).flatMap((n) =>
         (n.auditLog ?? []).map((entry) => ({
           entry,
-          notice: { id: n._id, ref: noticeRef(n._id) },
+          notice: { id: n._id, ref: letterLabel(n) },
         }))
       ),
     [data]
@@ -125,7 +130,9 @@ export default function HospitalProfilePage({
 
   const { hospital, notices } = data;
   const firstDate = notices.reduce<string | undefined>((min, n) => {
-    const d = n.complaintDate || n.submittedAt;
+    // Same basis as "Last Complaint": only records with a complaint date count.
+    const d = n.complaintDate;
+    if (!d) return min;
     return !min || d < min ? d : min;
   }, undefined);
 
@@ -159,7 +166,7 @@ export default function HospitalProfilePage({
         <Stat label="First Complaint" value={<span className="text-base">{formatDate(firstDate)}</span>} accent="#475569" />
         <Stat
           label="Latest Action"
-          value={<span className="text-base">{ACTION_LABELS[hospital.latestAction] || hospital.latestAction}</span>}
+          value={<span className="text-base">{actionsLabel(hospital.latestAction)}</span>}
           accent="#E67E22"
         />
       </div>

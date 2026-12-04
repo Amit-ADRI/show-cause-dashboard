@@ -1,5 +1,5 @@
 export { cn } from "cn";
-import { COMPLAINT_SOURCE_LABELS } from "@/lib/constants";
+import { ACTION_LABELS, COMPLAINT_SOURCE_LABELS, SHOW_CAUSE, STAGE_LABELS } from "@/lib/constants";
 
 export function formatDate(date: string | Date | undefined | null): string {
   if (!date) return "-";
@@ -32,9 +32,13 @@ export function todayInputValue(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** Short, human-friendly reference number derived from the record id. */
-export function noticeRef(id: string): string {
-  return `REC-${id.slice(-6).toUpperCase()}`;
+/** How a record is identified to users: its show cause letter number (and date). */
+export function letterLabel(
+  r: { letterNumber?: string; letterDate?: string | Date },
+  withDate = false
+): string {
+  if (!r.letterNumber) return "No letter no.";
+  return withDate && r.letterDate ? `${r.letterNumber} · ${formatDate(r.letterDate)}` : r.letterNumber;
 }
 
 export function complaintSourceLabel(
@@ -46,6 +50,41 @@ export function complaintSourceLabel(
   return COMPLAINT_SOURCE_LABELS[source] || source;
 }
 
+/** Normalise `actionTaken` (array, legacy single string or comma-joined audit value) to a list. */
+export function toActions(value: string[] | string | undefined | null): string[] {
+  if (!value) return [];
+  const list = Array.isArray(value) ? value : value.split(",");
+  return list.map((v) => v.trim()).filter(Boolean);
+}
+
+export function actionLabel(value: string): string {
+  return ACTION_LABELS[value] || value;
+}
+
+/** "FIR, Suspension" for display. */
+export function actionsLabel(value: string[] | string | undefined | null): string {
+  const list = toActions(value);
+  return list.length ? list.map(actionLabel).join(", ") : "-";
+}
+
+/** Stage of a record; records saved before the workflow existed are inferred from their action. */
+export function stageOf(r: { stage?: string; actionTaken?: string[] | string }): string {
+  if (r.stage) return r.stage;
+  const a = toActions(r.actionTaken);
+  return a.length === 0 || (a.length === 1 && a[0] === SHOW_CAUSE) ? "awaiting_reply" : "action_taken";
+}
+
+/** Action(s) as users should read them: a case closed before any action says so. */
+export function currentActionLabel(r: { stage?: string; actionTaken?: string[] | string }): string {
+  const real = toActions(r.actionTaken).filter((a) => a !== SHOW_CAUSE);
+  if (real.length) return actionsLabel(real);
+  return stageOf(r) === "closed" ? "No action (closed)" : actionsLabel(r.actionTaken);
+}
+
+export function stageLabel(stage: string | undefined): string {
+  return (stage && STAGE_LABELS[stage]) || stage || "-";
+}
+
 export function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -53,6 +92,7 @@ export function escapeRegex(value: string): string {
 export function buildMongoFilter(params: {
   search?: string;
   actionTaken?: string;
+  stage?: string;
   complaintSource?: string;
   district?: string;
   hospitalId?: string;
@@ -68,10 +108,14 @@ export function buildMongoFilter(params: {
       { hospitalId: { $regex: q, $options: "i" } },
       { district: { $regex: q, $options: "i" } },
       { remarks: { $regex: q, $options: "i" } },
+      { letterNumber: { $regex: q, $options: "i" } },
+      { "actionOrders.letterNumber": { $regex: q, $options: "i" } },
     ];
   }
 
+  // actionTaken is an array: matching a single value matches any element.
   if (params.actionTaken) filter.actionTaken = params.actionTaken;
+  if (params.stage) filter.stage = params.stage;
   if (params.complaintSource) filter.complaintSource = params.complaintSource;
   if (params.hospitalId) filter.hospitalId = params.hospitalId;
 

@@ -10,8 +10,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
-  ACTION_OPTIONS,
+  ALL_ACTION_OPTIONS,
   COMPLAINT_SOURCE_OPTIONS,
+  STAGE_OPTIONS,
 } from "@/lib/constants";
 import type { ShowcauseFilters } from "@/types";
 
@@ -37,7 +38,11 @@ function FilterSelect({
   return (
     <div className="space-y-1.5">
       <label className="text-xs font-semibold text-muted-foreground">{label}</label>
-      <Select value={value || "ALL"} onValueChange={(v) => onChange(!v || v === "ALL" ? "" : v)}>
+      <Select
+        value={value || "ALL"}
+        items={[{ value: "ALL", label: allLabel }, ...options]}
+        onValueChange={(v) => onChange(!v || v === "ALL" ? "" : v)}
+      >
         <SelectTrigger className="w-full h-9">
           <SelectValue placeholder={allLabel} />
         </SelectTrigger>
@@ -56,12 +61,19 @@ function FilterSelect({
 
 export default function Filters({ filters, onChange, onClear }: FiltersProps) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 items-end">
+    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 items-end">
+      <FilterSelect
+        label="Stage"
+        value={filters.stage || ""}
+        allLabel="All Stages"
+        options={STAGE_OPTIONS}
+        onChange={(v) => onChange({ stage: v })}
+      />
       <FilterSelect
         label="Action"
         value={filters.actionTaken || ""}
         allLabel="All Actions"
-        options={ACTION_OPTIONS}
+        options={ALL_ACTION_OPTIONS}
         onChange={(v) => onChange({ actionTaken: v })}
       />
       <FilterSelect

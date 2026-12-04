@@ -26,7 +26,7 @@ export default function SearchBar({ value, onChange, placeholder }: SearchBarPro
 
   return (
     <Input
-      placeholder={placeholder ?? "Search by hospital name, ID, district or remarks..."}
+      placeholder={placeholder ?? "Search by hospital name, ID, district, letter no. or remarks..."}
       value={local}
       onChange={(e) => setLocal(e.target.value)}
       className="w-full sm:max-w-lg h-9"

@@ -21,8 +21,8 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import EmptyState from "@/components/common/empty-state";
-import { complaintSourceLabel, formatDate, noticeRef } from "@/lib/utils";
-import { ACTION_LABELS } from "@/lib/constants";
+import { currentActionLabel, complaintSourceLabel, formatDate, stageOf, letterLabel } from "@/lib/utils";
+import { StageBadge } from "@/components/showcause-detail/case-workflow";
 import type { Showcause } from "@/types";
 
 interface DataTableProps {
@@ -130,14 +130,16 @@ export default function DataTable({
         <Table>
           <TableHeader>
             <TableRow className="bg-secondary/60 hover:bg-secondary/60">
-              <TableHead className="w-12 text-center">S.No.</TableHead>
-              <TableHead className="hidden md:table-cell">Ref. No.</TableHead>
+              <TableHead className="hidden sm:table-cell w-12 text-center">S.No.</TableHead>
+              <SortHeader {...sortProps} field="letterDate" className="hidden md:table-cell">Letter No. &amp; Date</SortHeader>
               <SortHeader {...sortProps} field="hospitalName">Hospital</SortHeader>
-              <SortHeader {...sortProps} field="district" className="hidden sm:table-cell">District</SortHeader>
-              <SortHeader {...sortProps} field="complaintSource" className="hidden lg:table-cell">Source</SortHeader>
-              <SortHeader {...sortProps} field="complaintDate" className="hidden md:table-cell">Complaint Date</SortHeader>
-              <TableHead>Action Taken</TableHead>
-              <TableHead className="text-right">View</TableHead>
+              <SortHeader {...sortProps} field="complaintSource" className="hidden xl:table-cell">Source</SortHeader>
+              <SortHeader {...sortProps} field="complaintDate" className="hidden xl:table-cell">Complaint Date</SortHeader>
+              <TableHead>Stage</TableHead>
+              <TableHead className="hidden lg:table-cell">Action Taken</TableHead>
+              <TableHead className="hidden sm:table-cell text-right">
+                <span className="sr-only">Open</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -153,8 +155,13 @@ export default function DataTable({
                   }}
                   className="cursor-pointer"
                 >
-                  <TableCell className="text-center text-muted-foreground tabular-nums">{sno}</TableCell>
-                  <TableCell className="hidden md:table-cell font-mono text-xs">{noticeRef(item._id)}</TableCell>
+                  <TableCell className="hidden sm:table-cell text-center text-muted-foreground tabular-nums">{sno}</TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    <div className="font-mono text-xs whitespace-nowrap">{item.letterNumber || "-"}</div>
+                    {item.letterDate && (
+                      <div className="text-xs text-muted-foreground">{formatDate(item.letterDate)}</div>
+                    )}
+                  </TableCell>
                   <TableCell>
                     <Link
                       href={`/hospitals/${encodeURIComponent(item.hospitalId)}`}
@@ -162,26 +169,32 @@ export default function DataTable({
                     >
                       {item.hospitalName}
                     </Link>
-                    <div className="text-xs text-muted-foreground font-mono">{item.hospitalId}</div>
-                    <div className="text-xs text-muted-foreground sm:hidden mt-0.5">
-                      {item.district} · {formatDate(item.complaintDate || item.submittedAt)}
+                    <div className="text-xs text-muted-foreground">
+                      <span className="font-mono">{item.hospitalId}</span> · {item.district}
+                    </div>
+                    {/* Letter column is hidden on small screens: show it here instead. */}
+                    <div className="text-xs text-muted-foreground md:hidden mt-0.5">
+                      <span className="font-mono">{letterLabel(item)}</span>
+                      {item.letterDate && ` · ${formatDate(item.letterDate)}`}
                     </div>
                   </TableCell>
-                  <TableCell className="hidden sm:table-cell">{item.district}</TableCell>
-                  <TableCell className="hidden lg:table-cell text-muted-foreground">
+                  <TableCell className="hidden xl:table-cell text-muted-foreground">
                     {complaintSourceLabel(item.complaintSource, item.complaintSourceOther)}
                   </TableCell>
-                  <TableCell className="hidden md:table-cell text-muted-foreground">
+                  <TableCell className="hidden xl:table-cell text-muted-foreground whitespace-nowrap">
                     {item.complaintDate ? formatDate(item.complaintDate) : "-"}
                   </TableCell>
-                  <TableCell className="max-w-[200px] truncate">
-                    {ACTION_LABELS[item.actionTaken] || item.actionTaken}
+                  <TableCell>
+                    <StageBadge stage={stageOf(item)} />
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="hidden lg:table-cell max-w-[220px] truncate" title={currentActionLabel(item)}>
+                    {currentActionLabel(item)}
+                  </TableCell>
+                  <TableCell className="hidden sm:table-cell text-right">
                     <Link
                       href={`/records/${item._id}`}
                       className={buttonVariants({ variant: "outline", size: "sm" })}
-                      aria-label={`View record ${noticeRef(item._id)}`}
+                      aria-label={`View record ${letterLabel(item)}`}
                     >
                       View
                     </Link>

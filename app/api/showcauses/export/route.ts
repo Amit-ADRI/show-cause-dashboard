@@ -3,11 +3,14 @@ import { connectDB } from "@/lib/db";
 import Showcause from "@/lib/models/showcause";
 import { showcauseQuerySchema } from "@/lib/validations/showcause";
 import { buildMongoFilter } from "@/lib/utils";
-import { ACTION_LABELS } from "@/lib/constants";
-import { complaintSourceLabel, noticeRef } from "@/lib/utils";
+import { DECISION_LABELS } from "@/lib/constants";
+import { actionsLabel, complaintSourceLabel, stageLabel, stageOf } from "@/lib/utils";
+import type { ActionOrder, Closure, CommitteeReview, Reply } from "@/types";
 import * as XLSX from "xlsx";
 
 function escapeCsvField(value: string): string {
+  // Excel runs cells starting with = + - @ as formulas (CSV injection); a leading ' keeps them as text.
+  if (/^[=+\-@\t\r]/.test(value)) value = `'${value}`;
   if (value.includes(",") || value.includes('"') || value.includes("\n")) {
     return `"${value.replace(/"/g, '""')}"`;
   }
@@ -15,33 +18,70 @@ function escapeCsvField(value: string): string {
 }
 
 const HEADERS = [
-  "Reference No",
   "Hospital Name",
   "Hospital ID",
   "District",
+  "Letter Number",
+  "Letter Date",
   "Complaint Source",
   "Complaint Date",
   "Remarks",
   "Required Documents",
+  "Stage",
+  "Reply",
+  "Decision",
+  "Committee Review",
   "Action Taken",
+  "Action Orders",
+  "Closure",
   "Submitted At",
   "Created At",
 ];
 
+const day = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) : "");
+
+function replyText(r?: Reply) {
+  if (!r) return "";
+  if (!r.received) return "Not received";
+  return `Received${r.date ? ` ${day(r.date)}` : ""}${r.remarks ? `: ${r.remarks}` : ""}`;
+}
+
+function reviewText(c?: CommitteeReview) {
+  return c ? `${day(c.reviewDate)}: ${c.findings}` : "";
+}
+
+function ordersText(orders?: ActionOrder[]) {
+  return (orders ?? [])
+    .map((o) => `${actionsLabel(o.actions)} (Letter ${o.letterNumber}, ${day(o.letterDate)})`)
+    .join("; ");
+}
+
+function closureText(c?: Closure) {
+  if (!c) return "";
+  return `${day(c.date)}: ${c.remarks}`;
+}
+
 function toRow(r: Record<string, unknown>) {
   return [
-    noticeRef(String(r._id)),
     String(r.hospitalName || ""),
     String(r.hospitalId || ""),
     String(r.district || ""),
+    String(r.letterNumber || ""),
+    day(r.letterDate),
     complaintSourceLabel(
       r.complaintSource as string | undefined,
       r.complaintSourceOther as string | undefined
     ),
-    r.complaintDate ? new Date(r.complaintDate as string).toISOString().slice(0, 10) : "",
+    day(r.complaintDate),
     String(r.remarks || ""),
     Array.isArray(r.requiredDocuments) ? r.requiredDocuments.join("; ") : "",
-    ACTION_LABELS[String(r.actionTaken)] || String(r.actionTaken || ""),
+    stageLabel(stageOf(r as { stage?: string; actionTaken?: string[] | string })),
+    replyText(r.reply as Reply | undefined),
+    DECISION_LABELS[String(r.decision)] || "",
+    reviewText(r.committeeReview as CommitteeReview | undefined),
+    actionsLabel(r.actionTaken as string[] | string),
+    ordersText(r.actionOrders as ActionOrder[] | undefined),
+    closureText(r.closure as Closure | undefined),
     r.submittedAt ? new Date(r.submittedAt as string).toISOString() : "",
     r.createdAt ? new Date(r.createdAt as string).toISOString() : "",
   ];
@@ -78,7 +118,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const rows = data.map((row) => toRow(row as Record<string, unknown>));
+    const rows = data.map((row) => toRow(row as unknown as Record<string, unknown>));
     const dateStr = new Date().toISOString().slice(0, 10);
 
     if (format === "excel") {
@@ -104,21 +144,27 @@ export async function GET(request: NextRequest) {
 
     if (format === "json") {
       const jsonData = data.map((row) => {
-        const r = row as Record<string, unknown>;
+        const r = row as unknown as Record<string, unknown>;
         return {
           hospitalName: r.hospitalName,
           hospitalId: r.hospitalId,
-          referenceNo: noticeRef(String(r._id)),
           district: r.district,
           complaintSource: complaintSourceLabel(
             r.complaintSource as string | undefined,
             r.complaintSourceOther as string | undefined
           ),
           complaintDate: r.complaintDate ?? null,
+          letterNumber: r.letterNumber ?? "",
+          letterDate: r.letterDate ?? null,
           remarks: r.remarks,
           requiredDocuments: r.requiredDocuments,
-          actionTaken:
-            ACTION_LABELS[String(r.actionTaken)] || r.actionTaken,
+          stage: stageLabel(stageOf(r as { stage?: string; actionTaken?: string[] | string })),
+          reply: r.reply ?? null,
+          decision: DECISION_LABELS[String(r.decision)] || null,
+          committeeReview: r.committeeReview ?? null,
+          actionTaken: actionsLabel(r.actionTaken as string[] | string),
+          actionOrders: r.actionOrders ?? [],
+          closure: r.closure ?? null,
           submittedAt: r.submittedAt,
           createdAt: r.createdAt,
           timeline: r.auditLog,

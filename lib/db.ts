@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { migrateLegacyRecords } from "@/lib/models/showcause";
 
 const MONGODB_URI = process.env.MONGODB_URI;
 
@@ -9,6 +10,8 @@ if (!MONGODB_URI) {
 interface MongooseCache {
   conn: typeof mongoose | null;
   promise: Promise<typeof mongoose> | null;
+  /** One-time upgrade of older records, run once per server process. */
+  migration?: Promise<void>;
 }
 
 declare global {
@@ -20,13 +23,18 @@ const cached: MongooseCache = global.mongooseCache ?? { conn: null, promise: nul
 global.mongooseCache = cached;
 
 export async function connectDB(): Promise<typeof mongoose> {
-  if (cached.conn) return cached.conn;
-
-  if (!cached.promise) {
-    mongoose.set("strictQuery", true);
-    cached.promise = mongoose.connect(MONGODB_URI!);
+  if (!cached.conn) {
+    if (!cached.promise) {
+      mongoose.set("strictQuery", true);
+      cached.promise = mongoose.connect(MONGODB_URI!);
+    }
+    cached.conn = await cached.promise;
   }
 
-  cached.conn = await cached.promise;
+  cached.migration ??= migrateLegacyRecords().catch((err) => {
+    console.error("Record migration failed:", err);
+    cached.migration = undefined; // retry on the next request
+  });
+  await cached.migration;
   return cached.conn;
 }

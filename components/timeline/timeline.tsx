@@ -8,9 +8,14 @@ import {
   MessageSquare,
   Pencil,
   ArrowRight,
+  Mail,
+  Users,
+  ShieldAlert,
+  Lock,
+  LockOpen,
 } from "lucide-react";
-import { ACTION_LABELS, EVENT_LABELS } from "@/lib/constants";
-import { formatDate, formatDateTime } from "@/lib/utils";
+import { EVENT_LABELS } from "@/lib/constants";
+import { actionLabel, formatDate, formatDateTime, toActions } from "@/lib/utils";
 import type { AuditEntry } from "@/types";
 
 export interface TimelineItem {
@@ -22,7 +27,12 @@ export interface TimelineItem {
 const EVENT_STYLE: Record<string, { icon: React.ElementType; color: string }> = {
   CREATED: { icon: FilePlus2, color: "#0B3D91" },
   STATUS_CHANGED: { icon: RefreshCw, color: "#1D4ED8" },
+  REPLY_RECORDED: { icon: Mail, color: "#1D4ED8" },
+  COMMITTEE_REVIEW: { icon: Users, color: "#7C3AED" },
+  DIRECT_ACTION: { icon: ShieldAlert, color: "#B91C1C" },
   ACTION_UPDATED: { icon: Gavel, color: "#E67E22" },
+  CLOSED: { icon: Lock, color: "#334155" },
+  REOPENED: { icon: LockOpen, color: "#0891B2" },
   NOTE_ADDED: { icon: MessageSquare, color: "#475569" },
   UPDATED: { icon: Pencil, color: "#475569" },
 };
@@ -38,18 +48,25 @@ function effectiveDate(e: AuditEntry) {
   return e.eventDate || e.timestamp;
 }
 
-function ValueChip({ action, value }: { action: string; value: string }) {
+const chip = "inline-flex rounded-sm px-2 py-0.5 text-[11px] font-medium";
+
+/** One chip per action; a value may hold several comma-joined action codes. */
+function ValueChips({ action, value }: { action: string; value: string }) {
   // Older records may carry status changes from before statuses were removed.
   if (action === "STATUS_CHANGED")
-    return (
-      <span className="inline-flex rounded-sm bg-secondary text-muted-foreground px-2 py-0.5 text-[11px] font-medium">
-        {LEGACY_STATUS[value] || value}
-      </span>
-    );
+    return <span className={`${chip} bg-secondary text-muted-foreground`}>{LEGACY_STATUS[value] || value}</span>;
+  if (action === "CLOSED" || action === "REOPENED")
+    return <span className={`${chip} bg-slate-100 text-slate-800 ring-1 ring-slate-300`}>{value}</span>;
+  if (action === "REPLY_RECORDED")
+    return <span className={`${chip} bg-blue-50 text-blue-900 ring-1 ring-blue-200`}>{value}</span>;
   return (
-    <span className="inline-flex rounded-sm bg-orange-50 text-orange-900 ring-1 ring-orange-200 px-2 py-0.5 text-[11px] font-medium">
-      {ACTION_LABELS[value] || value}
-    </span>
+    <>
+      {toActions(value).map((v) => (
+        <span key={v} className={`${chip} bg-orange-50 text-orange-900 ring-1 ring-orange-200`}>
+          {actionLabel(v)}
+        </span>
+      ))}
+    </>
   );
 }
 
@@ -106,11 +123,11 @@ export default function Timeline({ items }: { items: TimelineItem[] }) {
 
               {(entry.fromValue || entry.toValue) && entry.action !== "CREATED" && (
                 <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                  {entry.fromValue && <ValueChip action={entry.action} value={entry.fromValue} />}
+                  {entry.fromValue && <ValueChips action={entry.action} value={entry.fromValue} />}
                   {entry.fromValue && entry.toValue && (
                     <ArrowRight className="size-3 text-muted-foreground" />
                   )}
-                  {entry.toValue && <ValueChip action={entry.action} value={entry.toValue} />}
+                  {entry.toValue && <ValueChips action={entry.action} value={entry.toValue} />}
                 </div>
               )}
 

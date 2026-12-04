@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  ACTION_VALUES,
   COMPLAINT_SOURCE_OPTIONS,
   COMPLAINT_SOURCE_VALUES,
 } from "@/lib/constants";
@@ -24,72 +25,179 @@ const complaintSourceField = z.preprocess(
   z.enum(COMPLAINT_SOURCE_VALUES, { error: "Select a valid complaint source" })
 );
 
+/** Field length limits (also used as maxLength on the form inputs). */
+export const LIMITS = {
+  name: 200,
+  hospitalId: 50,
+  district: 100,
+  letterNumber: 100,
+  text: 5000,
+  document: 200,
+  documents: 50,
+} as const;
+
+/** Dates before this are almost certainly typos (e.g. year 0202 for 2026). */
+export const MIN_DATE = "2000-01-01";
+
 const dateField = z
   .string()
   .or(z.date())
   .transform((val) => new Date(val))
-  .refine((d) => !isNaN(d.getTime()), "Invalid date");
+  .refine((d) => !isNaN(d.getTime()), "Invalid date")
+  .refine((d) => d.getTime() >= new Date(MIN_DATE).getTime(), "Date is too far in the past. Check the year.");
+
+const text = (max: number = LIMITS.text) =>
+  z.string().trim().max(max, `Must be ${max.toLocaleString("en-IN")} characters or fewer`);
+
+/** Empty string / null -> undefined, so optional date inputs can be left blank. */
+const optionalDate = z.preprocess(
+  (v) => (v === "" || v === null ? undefined : v),
+  dateField.optional()
+);
+
+const notFuture = (d: Date | undefined) => !d || d.getTime() <= Date.now() + 24 * 60 * 60 * 1000;
+
+const requiredDate = (label: string) =>
+  z.preprocess(
+    (v) => (v === "" || v === null ? undefined : v),
+    z
+      .custom<unknown>((v) => v !== undefined, `${label} is required`)
+      .pipe(dateField.refine(notFuture, `${label} cannot be in the future`))
+  );
+
+const requiredText = (message: string, max: number = LIMITS.text) =>
+  z.string({ error: message }).trim().min(1, message).max(max, `Must be ${max.toLocaleString("en-IN")} characters or fewer`);
 
 const baseCreateSchema = z.object({
-  hospitalName: z.string().trim().min(1, "Hospital name is required"),
-  hospitalId: z.string().trim().min(1, "Hospital ID is required"),
-  district: z.string().trim().min(1, "District is required"),
-  remarks: z.string().min(1, "Remarks are required"),
+  hospitalName: requiredText("Hospital name is required", LIMITS.name),
+  // "%" would be decoded again in the hospital page URL and point to a different hospital.
+  hospitalId: requiredText("Hospital ID is required", LIMITS.hospitalId).refine(
+    (v) => !v.includes("%"),
+    "Hospital ID cannot contain %"
+  ),
+  district: requiredText("District is required", LIMITS.district),
+  remarks: text().optional().default(""),
   requiredDocuments: z
     .union([z.array(z.string()), z.string()])
     .transform((val) =>
-      typeof val === "string"
-        ? val
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : val
+      (typeof val === "string" ? val.split(",") : val).map((s) => s.trim()).filter(Boolean)
+    )
+    .pipe(
+      z
+        .array(z.string().max(LIMITS.document, `Each document name must be ${LIMITS.document} characters or fewer`))
+        .max(LIMITS.documents, `At most ${LIMITS.documents} documents`)
     )
     .optional()
     .default([]),
-  actionTaken: z.string().min(1, "Action taken is required"),
-  complaintSourceOther: z.string().trim().optional().default(""),
-  sourceId: z.string().optional().default(""),
+  complaintSource: z.preprocess(
+    (v) => (v === "" || v === null ? undefined : v),
+    complaintSourceField.optional()
+  ),
+  complaintSourceOther: text(LIMITS.name).optional().default(""),
+  complaintDate: optionalDate.refine(notFuture, "Complaint date cannot be in the future"),
+  letterNumber: text(LIMITS.letterNumber).optional().default(""),
+  letterDate: optionalDate.refine(notFuture, "Letter date cannot be in the future"),
+  sourceId: z.string().max(LIMITS.name).optional().default(""),
   submittedAt: dateField,
 });
 
-/** Used by the Google Form integration: new fields optional for backward compatibility. */
+/** A complaint is received before the show cause letter is issued for it. */
+const complaintBeforeLetter = <T extends { complaintDate?: Date; letterDate?: Date }>(d: T) =>
+  !d.complaintDate || !d.letterDate || d.complaintDate.getTime() <= d.letterDate.getTime();
+const complaintBeforeLetterIssue = {
+  message: "Complaint date cannot be after the letter date",
+  path: ["complaintDate"],
+};
+
+const otherSourceRule = <T extends { complaintSource?: string; complaintSourceOther: string }>(d: T) =>
+  d.complaintSource !== "others" || d.complaintSourceOther.length > 0;
+const otherSourceIssue = {
+  message: "Please specify the complaint source",
+  path: ["complaintSourceOther"],
+};
+
+/** Used by the Google Form integration. Any action text is kept as-is for backward compatibility. */
 export const createShowcauseSchema = baseCreateSchema.extend({
-  complaintSource: complaintSourceField.optional(),
-  complaintDate: z.preprocess(
-    (v) => (v === "" || v === null ? undefined : v),
-    dateField.optional()
-  ),
+  actionTaken: z.string().trim().optional(),
 });
 
-/** Used by the dashboard submit form: complaint source + date are mandatory. */
+/** Bulk upload: like the dashboard form, but the letter is optional and a known action may be given. */
+export const importRowSchema = baseCreateSchema
+  .extend({ actionTaken: z.string().optional() })
+  .refine(otherSourceRule, otherSourceIssue)
+  .refine(complaintBeforeLetter, complaintBeforeLetterIssue);
+
+/**
+ * Dashboard "Add Record" form. A new record always starts as a show cause,
+ * so the show cause letter number and date are mandatory.
+ */
 export const dashboardSubmitSchema = baseCreateSchema
   .extend({
-    complaintSource: complaintSourceField,
-    complaintDate: dateField,
+    letterNumber: requiredText("Letter number is required", LIMITS.letterNumber),
+    letterDate: requiredDate("Letter date"),
   })
-  .refine(
-    (d) => d.complaintSource !== "others" || d.complaintSourceOther.length > 0,
-    {
-      message: "Please specify the complaint source",
-      path: ["complaintSourceOther"],
-    }
-  );
+  .refine(otherSourceRule, otherSourceIssue)
+  .refine(complaintBeforeLetter, complaintBeforeLetterIssue);
 
-export const updateShowcauseSchema = z.object({
-  actionTaken: z.string().min(1).optional(),
-  remarks: z.string().optional(),
-  auditNote: z.string().optional(),
-  /** Date the action change actually took effect. Defaults to now. */
-  eventDate: z.preprocess(
-    (v) => (v === "" || v === null ? undefined : v),
-    dateField.optional()
-  ),
-});
+/* ------------------------------------------------------------------ */
+/* Workflow updates (PATCH /api/showcauses/:id)                        */
+/* ------------------------------------------------------------------ */
+
+const actionOrderFields = {
+  actions: z
+    .array(z.enum(ACTION_VALUES, { error: "Select a valid action" }))
+    .min(1, "Select at least one action")
+    .transform((a) => [...new Set(a)]),
+  letterNumber: requiredText("Letter number is required", LIMITS.letterNumber),
+  letterDate: requiredDate("Letter date"),
+  remarks: text().optional().default(""),
+};
+
+export const updateShowcauseSchema = z.discriminatedUnion("step", [
+  /** Was a reply to the show cause received? */
+  z
+    .object({
+      step: z.literal("reply"),
+      received: z.boolean({ error: "Select whether a reply was received" }),
+      replyDate: optionalDate.refine(notFuture, "Reply date cannot be in the future"),
+      remarks: text().optional().default(""),
+    })
+    .refine((d) => !d.received || d.remarks.length > 0, {
+      message: "Enter the explanation / remarks from the reply",
+      path: ["remarks"],
+    }),
+  /** Decision: act directly. */
+  z.object({ step: z.literal("direct_action"), ...actionOrderFields }),
+  /** Decision: refer to committee, with its findings. */
+  z.object({
+    step: z.literal("committee_review"),
+    findings: requiredText("Committee findings are required"),
+    reviewDate: requiredDate("Review date"),
+  }),
+  /** Action after committee review, or a further action on a closed case. */
+  z.object({ step: z.literal("action"), ...actionOrderFields }),
+  /** Close the case (from any open stage). */
+  z.object({
+    step: z.literal("close"),
+    remarks: requiredText("Closure remarks are required"),
+  }),
+  /** Reopen a closed case; it returns to the stage it was closed from. */
+  z.object({
+    step: z.literal("reopen"),
+    remarks: requiredText("Reason for reopening is required"),
+  }),
+  /** Free-text note at any stage. */
+  z.object({
+    step: z.literal("note"),
+    note: requiredText("Enter a note"),
+    eventDate: optionalDate.refine(notFuture, "Date cannot be in the future"),
+  }),
+]);
 
 export const showcauseQuerySchema = z.object({
-  search: z.string().optional(),
+  search: z.string().max(200).optional(),
   actionTaken: z.string().optional(),
+  stage: z.string().optional(),
   complaintSource: z.string().optional(),
   district: z.string().optional(),
   hospitalId: z.string().optional(),
@@ -101,6 +209,7 @@ export const showcauseQuerySchema = z.object({
       "updatedAt",
       "submittedAt",
       "complaintDate",
+      "letterDate",
       "complaintSource",
       "hospitalName",
       "district",

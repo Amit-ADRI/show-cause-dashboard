@@ -15,6 +15,7 @@ import ExportButton from "@/components/showcauses/export-button";
 import {
   ACTION_LABELS,
   COMPLAINT_SOURCE_LABELS,
+  STAGE_LABELS,
 } from "@/lib/constants";
 import {
   DEFAULT_FILTERS,
@@ -29,6 +30,7 @@ import type { ShowcauseFilters } from "@/types";
 function activeChips(f: ShowcauseFilters): { key: keyof ShowcauseFilters; label: string }[] {
   const chips: { key: keyof ShowcauseFilters; label: string }[] = [];
   if (f.search) chips.push({ key: "search", label: `Search: “${f.search}”` });
+  if (f.stage) chips.push({ key: "stage", label: `Stage: ${STAGE_LABELS[f.stage] ?? f.stage}` });
   if (f.actionTaken) chips.push({ key: "actionTaken", label: `Action: ${ACTION_LABELS[f.actionTaken] ?? f.actionTaken}` });
   if (f.complaintSource)
     chips.push({ key: "complaintSource", label: `Source: ${COMPLAINT_SOURCE_LABELS[f.complaintSource] ?? f.complaintSource}` });

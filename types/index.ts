@@ -7,6 +7,34 @@ export interface AuditEntry {
   toValue?: string;
 }
 
+export interface Reply {
+  received: boolean;
+  date?: string;
+  remarks: string;
+}
+
+export interface CommitteeReview {
+  findings: string;
+  reviewDate: string;
+}
+
+export interface ActionOrder {
+  actions: string[];
+  letterNumber: string;
+  letterDate: string;
+  remarks: string;
+  /** direct_action | committee_review | further */
+  via: string;
+  recordedAt: string;
+}
+
+export interface Closure {
+  date: string;
+  remarks: string;
+  previousStage: string;
+  closedAt: string;
+}
+
 export interface Showcause {
   _id: string;
   hospitalName: string;
@@ -14,7 +42,16 @@ export interface Showcause {
   district: string;
   remarks: string;
   requiredDocuments: string[];
-  actionTaken: string;
+  /** Current action(s). Older API responses may still hold a single string. */
+  actionTaken: string[] | string;
+  letterNumber?: string;
+  letterDate?: string;
+  stage?: string;
+  reply?: Reply;
+  decision?: string;
+  committeeReview?: CommitteeReview;
+  actionOrders?: ActionOrder[];
+  closure?: Closure;
   complaintSource?: string;
   complaintSourceOther?: string;
   complaintDate?: string;
@@ -43,6 +80,7 @@ export interface StatsResponse {
   thisMonth: number;
   byDistrict: { district: string; count: number }[];
   byAction: { action: string; count: number }[];
+  byStage: { stage: string; count: number }[];
   bySource: { source: string; count: number }[];
   /** Records added per day (by entry date), last 30 days, zero-filled. */
   dailyTrend: { date: string; count: number }[];
@@ -63,6 +101,7 @@ export interface StatsResponse {
 export interface ShowcauseFilters {
   search?: string;
   actionTaken?: string;
+  stage?: string;
   complaintSource?: string;
   district?: string;
   hospitalId?: string;
@@ -80,7 +119,7 @@ export interface HospitalSummary {
   district: string;
   totalNotices: number;
   lastActivity: string;
-  latestAction: string;
+  latestAction: string[] | string;
   lastComplaintDate?: string;
 }
 

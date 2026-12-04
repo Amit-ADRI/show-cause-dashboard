@@ -1,5 +1,6 @@
 import type { z } from "zod";
-import { dashboardSubmitSchema } from "@/lib/validations/showcause";
+import { importRowSchema } from "@/lib/validations/showcause";
+import { SHOW_CAUSE } from "@/lib/constants";
 import { todayInputValue } from "@/lib/utils";
 import {
   duplicateKey,
@@ -15,7 +16,7 @@ import {
 export type Prepared = {
   row: ImportRow;
   result: RowResult;
-  data?: z.infer<typeof dashboardSubmitSchema>;
+  data?: z.infer<typeof importRowSchema> & { actionTaken: string };
   key?: string;
 };
 
@@ -35,17 +36,24 @@ export function prepareImportRow(row: ImportRow, submittedAt: Date): Prepared {
     errors.push(`Invalid complaint date “${row.complaintDate}” (use DD-MM-YYYY)`);
   else if (complaintDate && complaintDate > todayInputValue()) errors.push("Complaint date is in the future");
 
-  const parsed = dashboardSubmitSchema.safeParse({
+  const letterDate = parseImportDate(row.letterDate);
+  if (row.letterDate?.trim() && !letterDate)
+    errors.push(`Invalid letter date “${row.letterDate}” (use DD-MM-YYYY)`);
+  else if (letterDate && letterDate > todayInputValue()) errors.push("Letter date is in the future");
+
+  const parsed = importRowSchema.safeParse({
     hospitalName: row.hospitalName ?? "",
     hospitalId: row.hospitalId ?? "",
     district: row.district ?? "",
     remarks: (row.remarks ?? "").trim(),
     requiredDocuments: splitDocuments(row.requiredDocuments),
-    // Unknown values were reported above; pass the raw text so "missing" is still detected.
-    actionTaken: action ?? (row.actionTaken ? "_invalid" : ""),
-    complaintSource: source ?? (row.complaintSource?.trim() ? "_invalid" : ""),
+    // Unknown values were reported above; leave them out so they aren't reported twice.
+    actionTaken: action ?? SHOW_CAUSE,
+    complaintSource: source ?? "",
     complaintSourceOther: other,
-    complaintDate: complaintDate ?? (row.complaintDate?.trim() ? "_invalid" : ""),
+    complaintDate: complaintDate ?? "",
+    letterNumber: row.letterNumber ?? "",
+    letterDate: letterDate ?? "",
     submittedAt,
   });
 
@@ -53,25 +61,21 @@ export function prepareImportRow(row: ImportRow, submittedAt: Date): Prepared {
     for (const issue of parsed.error.issues) {
       const field = String(issue.path[0] ?? "");
       // Skip the generic messages for values we already explained above.
-      if (field === "actionTaken" && row.actionTaken?.trim()) continue;
-      if (field === "complaintSource" && row.complaintSource?.trim()) continue;
-      if (field === "complaintDate" && row.complaintDate?.trim()) continue;
-      const msg =
-        field === "complaintDate" ? "Complaint date is required" :
-        field === "complaintSource" ? "Complaint source is required" :
-        issue.message;
-      if (!errors.includes(msg)) errors.push(msg);
+      if (field === "complaintDate" && complaintDate) continue;
+      if (field === "letterDate" && letterDate) continue;
+      if (!errors.includes(issue.message)) errors.push(issue.message);
     }
   }
 
   if (errors.length || !parsed.success) return { row, result };
 
   result.ok = true;
+  const actionTaken = parsed.data.actionTaken || SHOW_CAUSE;
   return {
     row,
     result,
-    data: parsed.data,
-    key: duplicateKey(parsed.data.hospitalId, complaintDate!, parsed.data.actionTaken),
+    data: { ...parsed.data, actionTaken },
+    key: duplicateKey(parsed.data.hospitalId, complaintDate ?? "", actionTaken),
   };
 }
 

@@ -5,8 +5,7 @@ import Link from "next/link";
 import { Info, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useHospital } from "@/hooks/use-hospitals";
-import { ACTION_LABELS } from "@/lib/constants";
-import { formatDate, noticeRef } from "@/lib/utils";
+import { currentActionLabel, formatDate, letterLabel } from "@/lib/utils";
 import type { HospitalSummary } from "@/types";
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -94,10 +93,10 @@ export default function HospitalMatch({
                   target="_blank"
                   className="font-mono text-primary hover:underline"
                 >
-                  {noticeRef(n._id)}
+                  {letterLabel(n, true)}
                 </Link>
                 <span className="text-muted-foreground">
-                  {ACTION_LABELS[n.actionTaken] || n.actionTaken} · {formatDate(n.complaintDate || n.submittedAt)}
+                  {currentActionLabel(n)} · {formatDate(n.complaintDate || n.submittedAt)}
                 </span>
               </li>
             ))}

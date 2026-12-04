@@ -3,7 +3,7 @@
  * The browser parses the file and maps columns; the server validates and saves.
  */
 import {
-  ACTION_OPTIONS,
+  ALL_ACTION_OPTIONS,
   COMPLAINT_SOURCE_OPTIONS,
 } from "@/lib/constants";
 
@@ -19,6 +19,8 @@ export type ImportField =
   | "complaintSource"
   | "complaintSourceOther"
   | "complaintDate"
+  | "letterNumber"
+  | "letterDate"
   | "actionTaken"
   | "remarks"
   | "requiredDocuments";
@@ -39,11 +41,13 @@ export const IMPORT_COLUMNS: ImportColumn[] = [
   { field: "hospitalName", header: "Hospital Name", required: true, help: "Full name of the hospital", example: "District Hospital Patna", aliases: ["hospital", "nameofhospital", "hospitalname"] },
   { field: "hospitalId", header: "Hospital ID", required: true, help: "Empanelment / hospital code", example: "HOS-001", aliases: ["hospitalcode", "hospid", "hospitalid"] },
   { field: "district", header: "District", required: true, help: "District of the hospital", example: "Patna", aliases: ["districtname"] },
-  { field: "complaintSource", header: "Complaint Source", required: true, help: COMPLAINT_SOURCE_OPTIONS.map((o) => o.label).join(", "), example: "Grievance", aliases: ["source", "sourceofcomplaint"] },
+  { field: "letterNumber", header: "Letter Number", required: false, help: "Show cause letter number", example: "SHA/GRV/2026/101", aliases: ["letterno", "showcauseletterno", "letter", "refno"] },
+  { field: "letterDate", header: "Letter Date", required: false, help: "Show cause letter date: DD-MM-YYYY, DD/MM/YYYY or YYYY-MM-DD", example: "20-03-2026", aliases: ["dateofletter", "showcausedate", "letterdated"] },
+  { field: "complaintSource", header: "Complaint Source", required: false, help: COMPLAINT_SOURCE_OPTIONS.map((o) => o.label).join(", "), example: "Grievance", aliases: ["source", "sourceofcomplaint"] },
   { field: "complaintSourceOther", header: "Complaint Source (Other)", required: false, help: "Required only when Complaint Source is Others", example: "", aliases: ["othersource", "specifysource", "sourceother", "complaintsourceother"] },
-  { field: "complaintDate", header: "Complaint Date", required: true, help: "DD-MM-YYYY, DD/MM/YYYY or YYYY-MM-DD; not in the future", example: "15-03-2026", aliases: ["dateofcomplaint", "date"] },
-  { field: "actionTaken", header: "Action Taken", required: true, help: ACTION_OPTIONS.map((o) => o.label).join(", "), example: "Stop Payment", aliases: ["action"] },
-  { field: "remarks", header: "Remarks", required: true, help: "Grounds / description of the issue", example: "Excess billing found during audit", aliases: ["remark", "description", "grounds", "details"] },
+  { field: "complaintDate", header: "Complaint Date", required: false, help: "DD-MM-YYYY, DD/MM/YYYY or YYYY-MM-DD; not in the future", example: "15-03-2026", aliases: ["dateofcomplaint", "date"] },
+  { field: "actionTaken", header: "Action Taken", required: false, help: `Blank = Show Cause. One of: ${ALL_ACTION_OPTIONS.map((o) => o.label).join(", ")}`, example: "Show Cause", aliases: ["action"] },
+  { field: "remarks", header: "Remarks", required: false, help: "Action / remarks: grounds or description of the issue", example: "Excess billing found during audit", aliases: ["remark", "description", "grounds", "details", "actionremarks"] },
   { field: "requiredDocuments", header: "Required Documents", required: false, help: "Separate multiple documents with , or ;", example: "Inspection Report; License Copy", aliases: ["documents", "documentsrequired"] },
 ];
 
@@ -114,7 +118,9 @@ function matchOption(
 }
 
 export function normaliseAction(raw = ""): string | undefined {
-  return matchOption(ACTION_OPTIONS, raw);
+  // Old spellings of de-empanelled ("Di Empaneled", "De-empaneled", ...).
+  if (/^d[ei][\s_-]*empane?ll?e?d$/i.test(raw.trim())) return "de_empanelled";
+  return matchOption(ALL_ACTION_OPTIONS, raw);
 }
 
 /**

@@ -1,8 +1,8 @@
 "use client";
 
-import { Gavel, Inbox, MapPin } from "lucide-react";
+import { Gavel, Inbox, ListChecks, MapPin } from "lucide-react";
 import { useStats } from "@/hooks/use-stats";
-import { ACTION_LABELS, COMPLAINT_SOURCE_LABELS } from "@/lib/constants";
+import { ACTION_LABELS, COMPLAINT_SOURCE_LABELS, STAGE_LABELS } from "@/lib/constants";
 import { noticesHref } from "@/lib/filter-params";
 import ChartCard from "./chart-card";
 import RankedBars, { type RankedItem } from "./ranked-bars";
@@ -24,13 +24,19 @@ function useBreakdowns() {
     value: a.count,
     href: noticesHref({ actionTaken: a.action }),
   }));
+  const stages: RankedItem[] = (data?.byStage ?? []).map((s) => ({
+    key: s.stage,
+    label: STAGE_LABELS[s.stage] || s.stage,
+    value: s.count,
+    href: noticesHref({ stage: s.stage }),
+  }));
   const districts: RankedItem[] = (data?.byDistrict ?? []).map((d) => ({
     key: d.district,
     label: d.district,
     value: d.count,
     href: noticesHref({ district: d.district }),
   }));
-  return { isLoading, total, sources, actions, districts };
+  return { isLoading, total, sources, actions, stages, districts };
 }
 
 const toTable = (label: string, items: RankedItem[], total: number) => ({
@@ -55,13 +61,30 @@ export function SourceBreakdown({ className }: { className?: string }) {
   );
 }
 
+export function StageBreakdown({ className }: { className?: string }) {
+  const { isLoading, total, stages } = useBreakdowns();
+  return (
+    <ChartCard
+      className={className}
+      title="Case stage"
+      subtitle="Where each show cause stands"
+      icon={<ListChecks className="size-4" />}
+      loading={isLoading}
+      empty={!isLoading && stages.length === 0}
+      table={toTable("Stage", stages, total)}
+    >
+      <RankedBars items={stages} total={total} />
+    </ChartCard>
+  );
+}
+
 export function ActionBreakdown({ className }: { className?: string }) {
   const { isLoading, total, actions } = useBreakdowns();
   return (
     <ChartCard
       className={className}
       title="Action taken"
-      subtitle="Current action recorded on each case"
+      subtitle="Current action(s) on each case; a case may have several"
       icon={<Gavel className="size-4" />}
       loading={isLoading}
       empty={!isLoading && actions.length === 0}

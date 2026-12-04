@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import PageHeader from "@/components/layout/page-header";
 import KpiStrip from "@/components/dashboard/kpi-strip";
 import MonthlyChart from "@/components/dashboard/monthly-chart";
-import { ActionBreakdown, DistrictBreakdown, SourceBreakdown } from "@/components/dashboard/breakdowns";
+import { ActionBreakdown, DistrictBreakdown, SourceBreakdown, StageBreakdown } from "@/components/dashboard/breakdowns";
 import TopHospitals from "@/components/dashboard/top-hospitals";
 import RecentSubmissions from "@/components/dashboard/recent-submissions";
 
@@ -35,7 +35,8 @@ export default function DashboardPage() {
         <SourceBreakdown />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <StageBreakdown />
         <ActionBreakdown />
         <DistrictBreakdown />
       </div>
