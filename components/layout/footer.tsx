@@ -15,6 +15,7 @@ export default function Footer() {
           <Link href="/" className="hover:text-white">Dashboard</Link>
           <Link href="/records" className="hover:text-white">Records</Link>
           <Link href="/hospitals" className="hover:text-white">Hospitals</Link>
+          <Link href="/reports" className="hover:text-white">Reports</Link>
           <Link href="/submit" className="hover:text-white">Add Record</Link>
         </div>
         <p className="sm:text-right">{ORG.footerNote}</p>

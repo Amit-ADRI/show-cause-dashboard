@@ -9,6 +9,7 @@ import {
   FileText,
   Building2,
   FilePlus2,
+  ChartNoAxesColumn,
   Menu,
   X,
   ShieldCheck,
@@ -20,6 +21,7 @@ const navLinks = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/records", label: "Records", icon: FileText },
   { href: "/hospitals", label: "Hospitals", icon: Building2 },
+  { href: "/reports", label: "Reports", icon: ChartNoAxesColumn },
   { href: "/submit", label: "Add Record", icon: FilePlus2 },
 ];
 
