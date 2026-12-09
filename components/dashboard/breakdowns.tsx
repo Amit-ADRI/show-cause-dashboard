@@ -84,7 +84,7 @@ export function ActionBreakdown({ className }: { className?: string }) {
     <ChartCard
       className={className}
       title="Action taken"
-      subtitle="Current action(s) on each case; a case may have several"
+      subtitle="Actions in force on each case (a case may have several)"
       icon={<Gavel className="size-4" />}
       loading={isLoading}
       empty={!isLoading && actions.length === 0}

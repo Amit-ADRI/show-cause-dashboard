@@ -81,6 +81,9 @@ export interface StatsResponse {
   thisMonth: number;
   byDistrict: { district: string; count: number }[];
   byAction: { action: string; count: number }[];
+  /** Cases awaiting a reply past the deadline. */
+  overdueReplies: number;
+  replyDueDays: number;
   byStage: { stage: string; count: number }[];
   bySource: { source: string; count: number }[];
   /** Records added per day (by entry date), last 30 days, zero-filled. */
@@ -108,6 +111,7 @@ export interface ShowcauseFilters {
   hospitalId?: string;
   startDate?: string;
   endDate?: string;
+  overdue?: string;
   sortBy?: string;
   sortOrder?: "asc" | "desc";
   page?: number;
@@ -119,6 +123,8 @@ export interface HospitalSummary {
   hospitalName: string;
   district: string;
   totalNotices: number;
+  /** Cases not yet closed. */
+  openCases?: number;
   lastActivity: string;
   latestAction: string[] | string;
   lastComplaintDate?: string;

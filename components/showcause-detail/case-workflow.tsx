@@ -199,8 +199,8 @@ function ReplyForm({ id, onSaved, minDate = MIN_DATE }: StepFormProps) {
     const fe: Errors = {};
     if (!received) fe.received = "Select whether a reply was received";
     if (received === "yes" && !remarks.trim()) fe.remarks = "Enter the explanation / remarks from the reply";
-    if (received === "yes" && replyDate) {
-      const d = dateProblem(replyDate, minDate, "Reply date");
+    if (received) {
+      const d = dateProblem(replyDate, minDate, received === "yes" ? "Reply date" : "Date");
       if (d) fe.replyDate = d;
     }
     setErrors(fe);
@@ -208,10 +208,11 @@ function ReplyForm({ id, onSaved, minDate = MIN_DATE }: StepFormProps) {
 
     setLoading(true);
     setError(null);
+    // For "No", the date is when the missing reply was noted, so the timeline stays in order.
     const r = await saveStep(id, {
       step: "reply",
       received: received === "yes",
-      replyDate: received === "yes" ? replyDate : "",
+      replyDate,
       remarks: received === "yes" ? remarks : "",
     });
     setLoading(false);
@@ -238,9 +239,14 @@ function ReplyForm({ id, onSaved, minDate = MIN_DATE }: StepFormProps) {
           ]}
         />
       </Field>
+      {received === "no" && (
+        <Field label="No reply as of" required hint="date the missing reply was noted" error={errors.replyDate} className="sm:max-w-xs">
+          <Input type="date" value={replyDate} min={minDate} max={todayInputValue()} onChange={(e) => setReplyDate(e.target.value)} className="h-9" />
+        </Field>
+      )}
       {received === "yes" && (
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Reply Date" error={errors.replyDate} className="sm:col-span-1">
+          <Field label="Reply Date" required error={errors.replyDate} className="sm:col-span-1">
             <Input type="date" value={replyDate} min={minDate} max={todayInputValue()} onChange={(e) => setReplyDate(e.target.value)} className="h-9" />
           </Field>
           <Field label="Explanation / Remarks" required error={errors.remarks} className="sm:col-span-3">
@@ -848,7 +854,7 @@ export function WorkflowSteps({ data }: { data: Showcause }) {
               {data.reply.remarks && <Detail label="Explanation">{data.reply.remarks}</Detail>}
             </>
           ) : (
-            <Detail label="Reply">Not received</Detail>
+            <Detail label="Reply">Not received{data.reply.date && ` (as of ${formatDate(data.reply.date)})`}</Detail>
           )
         ) : replyState === "skipped" ? (
           <p>{skippedText}</p>

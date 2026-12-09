@@ -5,6 +5,7 @@ import { FilePlus2, FileUp } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import PageHeader from "@/components/layout/page-header";
 import KpiStrip from "@/components/dashboard/kpi-strip";
+import AttentionStrip from "@/components/dashboard/attention-strip";
 import MonthlyChart from "@/components/dashboard/monthly-chart";
 import { ActionBreakdown, DistrictBreakdown, SourceBreakdown, StageBreakdown } from "@/components/dashboard/breakdowns";
 import TopHospitals from "@/components/dashboard/top-hospitals";
@@ -27,6 +28,8 @@ export default function DashboardPage() {
           </>
         }
       />
+
+      <AttentionStrip />
 
       <KpiStrip />
 

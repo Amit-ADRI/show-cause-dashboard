@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeDistrict } from "@/lib/utils";
 import {
   ACTION_VALUES,
   COMPLAINT_SOURCE_OPTIONS,
@@ -75,7 +76,7 @@ const baseCreateSchema = z.object({
     (v) => !v.includes("%"),
     "Hospital ID cannot contain %"
   ),
-  district: requiredText("District is required", LIMITS.district),
+  district: requiredText("District is required", LIMITS.district).transform(normalizeDistrict),
   remarks: text().optional().default(""),
   requiredDocuments: z
     .union([z.array(z.string()), z.string()])
@@ -203,6 +204,7 @@ export const showcauseQuerySchema = z.object({
   district: z.string().optional(),
   hospitalId: z.string().optional(),
   startDate: z.string().optional(),
+  overdue: z.string().optional(),
   endDate: z.string().optional(),
   sortBy: z
     .enum([

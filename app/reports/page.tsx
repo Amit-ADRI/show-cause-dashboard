@@ -26,6 +26,7 @@ import ChartCard from "@/components/dashboard/chart-card";
 import RankedBars from "@/components/dashboard/ranked-bars";
 import { AXIS_TICK, ChartTooltip, GRID_STROKE, SERIES, fmt, monthLabel } from "@/components/dashboard/chart-theme";
 import ReportTable from "@/components/reports/report-table";
+import { DISTRICT_LIST_ID, useDistricts } from "@/hooks/use-districts";
 import { exportCsv, exportExcel, exportPdf } from "@/components/reports/export";
 import { ALL_ACTION_OPTIONS, COMPLAINT_SOURCE_OPTIONS, ORG, STAGE_OPTIONS } from "@/lib/constants";
 import { PERIOD_OPTIONS, type ReportBundle } from "@/lib/reports";
@@ -285,6 +286,7 @@ function ReportsPage() {
     keepPreviousData: true,
   });
   const [busy, setBusy] = useState<string | null>(null);
+  const districts = useDistricts();
 
   const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
   const section = data?.sections.find((s) => s.key === filters.report) ?? data?.sections[0];
@@ -375,7 +377,9 @@ function ReportsPage() {
           <FilterSelect label="Period applies to" value={filters.basis} options={BASIS_OPTIONS} onChange={(v) => set({ basis: v || "letterDate" })} />
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-muted-foreground">District</label>
-            <Input value={filters.district} onChange={(e) => set({ district: e.target.value })} placeholder="All districts" className="h-9" maxLength={100} />
+            <Input value={filters.district} list={DISTRICT_LIST_ID} autoComplete="off" onChange={(e) => set({ district: e.target.value })} placeholder="All districts" className="h-9" maxLength={100} />
+            {/* Suggest districts already in use, so the same district isn't typed three ways. */}
+<datalist id={DISTRICT_LIST_ID}>{districts.map((d) => <option key={d} value={d} />)}</datalist>
           </div>
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-muted-foreground">Hospital (name or ID)</label>

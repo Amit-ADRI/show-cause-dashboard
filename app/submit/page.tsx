@@ -19,6 +19,7 @@ import Panel from "@/components/layout/panel";
 import { COMPLAINT_SOURCE_OPTIONS, INITIAL_ACTION_OPTIONS, SHOW_CAUSE } from "@/lib/constants";
 import { todayInputValue } from "@/lib/utils";
 import { LIMITS, MIN_DATE } from "@/lib/validations/showcause";
+import { DISTRICT_LIST_ID, useDistricts } from "@/hooks/use-districts";
 import HospitalLookup from "@/components/submit/hospital-lookup";
 import HospitalMatch from "@/components/submit/hospital-match";
 import type { HospitalSummary } from "@/types";
@@ -88,6 +89,7 @@ function SubmitForm() {
     district: searchParams.get("district") ?? "",
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const districts = useDistricts();
   const [loading, setLoading] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; hospitalId: string; letterNumber: string } | null>(null);
@@ -241,7 +243,9 @@ function SubmitForm() {
               <Input name="hospitalId" maxLength={LIMITS.hospitalId} value={form.hospitalId} onChange={onInput} placeholder="e.g. HOS-001" aria-invalid={!!errors.hospitalId} />
             </Field>
             <Field label="District" required error={errors.district}>
-              <Input name="district" maxLength={LIMITS.district} value={form.district} onChange={onInput} placeholder="e.g. Patna" aria-invalid={!!errors.district} />
+              <Input name="district" list={DISTRICT_LIST_ID} autoComplete="off" maxLength={LIMITS.district} value={form.district} onChange={onInput} placeholder="e.g. Patna" aria-invalid={!!errors.district} />
+              {/* Suggest districts already in use, so the same district isn't typed three ways. */}
+<datalist id={DISTRICT_LIST_ID}>{districts.map((d) => <option key={d} value={d} />)}</datalist>
             </Field>
             <div className="sm:col-span-2 empty:hidden">
               <HospitalMatch

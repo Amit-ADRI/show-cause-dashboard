@@ -636,7 +636,7 @@ export function buildReport(
         complaintDate: isoDay(x.r.complaintDate),
         stage: STAGE_LABELS[x.stage] || x.stage,
         reply: x.r.reply ? (x.r.reply.received ? "Received" : "Not received") : "Pending",
-        replyDate: isoDay(x.r.reply?.date),
+        replyDate: x.r.reply?.received ? isoDay(x.r.reply.date) : null,
         decision: DECISION_LABELS[x.r.decision ?? ""] || "",
         committee: x.r.committeeReview?.committeeName || "",
         actions: x.acts.length ? actionText(x.acts) : "",

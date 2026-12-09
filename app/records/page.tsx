@@ -15,6 +15,7 @@ import ExportButton from "@/components/showcauses/export-button";
 import {
   ACTION_LABELS,
   COMPLAINT_SOURCE_LABELS,
+  REPLY_DUE_DAYS,
   STAGE_LABELS,
 } from "@/lib/constants";
 import {
@@ -35,8 +36,9 @@ function activeChips(f: ShowcauseFilters): { key: keyof ShowcauseFilters; label:
   if (f.complaintSource)
     chips.push({ key: "complaintSource", label: `Source: ${COMPLAINT_SOURCE_LABELS[f.complaintSource] ?? f.complaintSource}` });
   if (f.district) chips.push({ key: "district", label: `District: ${f.district}` });
-  if (f.startDate) chips.push({ key: "startDate", label: `From ${formatDate(f.startDate)}` });
-  if (f.endDate) chips.push({ key: "endDate", label: `To ${formatDate(f.endDate)}` });
+  if (f.overdue === "1") chips.push({ key: "overdue", label: `Reply overdue (over ${REPLY_DUE_DAYS} days)` });
+  if (f.startDate) chips.push({ key: "startDate", label: `Letter date from ${formatDate(f.startDate)}` });
+  if (f.endDate) chips.push({ key: "endDate", label: `Letter date to ${formatDate(f.endDate)}` });
   return chips;
 }
 

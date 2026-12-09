@@ -80,6 +80,9 @@ export const STAGE_COLORS: Record<string, string> = Object.fromEntries(
   STAGE_OPTIONS.map((o) => [o.value, o.color])
 );
 
+/** A reply is overdue this many days after the show cause letter (dashboard, filters, reports default). */
+export const REPLY_DUE_DAYS = 15;
+
 export const DECISION_LABELS: Record<string, string> = {
   direct_action: "Direct Action",
   committee_review: "Committee Review",

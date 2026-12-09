@@ -155,7 +155,7 @@ export async function PATCH(
         showcause.stage = "decision_pending";
         const head = input.received
           ? `Reply received${input.replyDate ? ` on ${formatDate(input.replyDate)}` : ""}.`
-          : "No reply received from the hospital.";
+          : `No reply received from the hospital${input.replyDate ? ` as of ${formatDate(input.replyDate)}` : ""}.`;
         entry = {
           action: "REPLY_RECORDED",
           note: [head, input.remarks].filter(Boolean).join("\n"),

@@ -13,6 +13,7 @@ export const DEFAULT_FILTERS: ShowcauseFilters = {
   district: "",
   startDate: "",
   endDate: "",
+  overdue: "",
   sortBy: "createdAt",
   sortOrder: "desc",
   page: 1,
@@ -27,6 +28,7 @@ const STRING_KEYS = [
   "district",
   "startDate",
   "endDate",
+  "overdue",
   "sortBy",
 ] as const;
 
@@ -39,6 +41,7 @@ export const NARROWING_KEYS = [
   "district",
   "startDate",
   "endDate",
+  "overdue",
 ] as const;
 
 export function filtersFromParams(params: URLSearchParams): ShowcauseFilters {

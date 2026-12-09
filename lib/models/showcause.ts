@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from "mongoose";
+import { normalizeDistrict } from "@/lib/utils";
 
 export interface IAuditEntry {
   /** CREATED | REPLY_RECORDED | DIRECT_ACTION | COMMITTEE_REVIEW | ACTION_UPDATED | NOTE_ADDED | UPDATED (+ legacy STATUS_CHANGED) */
@@ -218,4 +219,10 @@ export async function migrateLegacyRecords(): Promise<void> {
       },
     },
   ]);
+  // One spelling per district ("patna", " Patna " -> "Patna"); new records are normalised on save.
+  const districts: string[] = await col.distinct("district");
+  for (const d of districts) {
+    const fixed = typeof d === "string" ? normalizeDistrict(d) : d;
+    if (fixed !== d) await col.updateMany({ district: d }, { $set: { district: fixed } });
+  }
 }

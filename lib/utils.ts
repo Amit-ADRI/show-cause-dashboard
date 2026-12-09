@@ -1,5 +1,5 @@
 export { cn } from "cn";
-import { ACTION_LABELS, COMPLAINT_SOURCE_LABELS, SHOW_CAUSE, STAGE_LABELS } from "@/lib/constants";
+import { ACTION_LABELS, COMPLAINT_SOURCE_LABELS, REPLY_DUE_DAYS, SHOW_CAUSE, STAGE_LABELS } from "@/lib/constants";
 
 export function formatDate(date: string | Date | undefined | null): string {
   if (!date) return "-";
@@ -85,6 +85,15 @@ export function stageLabel(stage: string | undefined): string {
   return (stage && STAGE_LABELS[stage]) || stage || "-";
 }
 
+/** One spelling per district: trimmed, single spaces, Title Case ("  patna  city" -> "Patna City"). */
+export function normalizeDistrict(value: string): string {
+  return value
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase()
+    .replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase());
+}
+
 export function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -98,6 +107,8 @@ export function buildMongoFilter(params: {
   hospitalId?: string;
   startDate?: string;
   endDate?: string;
+  /** "1": only cases still waiting for a reply past the deadline. */
+  overdue?: string;
 }): Record<string, unknown> {
   const filter: Record<string, unknown> = {};
 
@@ -116,6 +127,13 @@ export function buildMongoFilter(params: {
   // actionTaken is an array: matching a single value matches any element.
   if (params.actionTaken) filter.actionTaken = params.actionTaken;
   if (params.stage) filter.stage = params.stage;
+  if (params.overdue === "1") {
+    filter.stage = "awaiting_reply";
+    filter.letterDate = {
+      ...((filter.letterDate as object) ?? {}),
+      $lt: new Date(Date.now() - REPLY_DUE_DAYS * 86_400_000),
+    };
+  }
   if (params.complaintSource) filter.complaintSource = params.complaintSource;
   if (params.hospitalId) filter.hospitalId = params.hospitalId;
 
@@ -132,7 +150,8 @@ export function buildMongoFilter(params: {
       end.setUTCHours(23, 59, 59, 999);
       dateFilter.$lte = end;
     }
-    filter.submittedAt = dateFilter;
+    // Officers think in letter dates, not the moment a record was typed in.
+    filter.letterDate = dateFilter;
   }
 
   return filter;

@@ -18,7 +18,7 @@ import Panel from "@/components/layout/panel";
 import EmptyState from "@/components/common/empty-state";
 import SearchBar from "@/components/showcauses/search-bar";
 import { useHospitals } from "@/hooks/use-hospitals";
-import { actionsLabel, formatDate, timeAgo } from "@/lib/utils";
+import { formatDate, timeAgo } from "@/lib/utils";
 
 export default function HospitalsPage() {
   const [search, setSearch] = useState("");
@@ -73,7 +73,7 @@ export default function HospitalsPage() {
                   <TableHead>Hospital</TableHead>
                   <TableHead className="hidden sm:table-cell">District</TableHead>
                   <TableHead className="text-center">Records</TableHead>
-                  <TableHead className="hidden lg:table-cell">Latest Action</TableHead>
+                  <TableHead className="text-center">Open</TableHead>
                   <TableHead className="hidden md:table-cell">Last Complaint</TableHead>
                   <TableHead className="hidden md:table-cell">Last Activity</TableHead>
                   <TableHead />
@@ -92,8 +92,12 @@ export default function HospitalsPage() {
                       </TableCell>
                       <TableCell className="hidden sm:table-cell">{h.district}</TableCell>
                       <TableCell className="text-center tabular-nums font-semibold">{h.totalNotices}</TableCell>
-                      <TableCell className="hidden lg:table-cell text-muted-foreground">
-                        {actionsLabel(h.latestAction)}
+                      <TableCell className="text-center tabular-nums">
+                        {h.openCases ? (
+                          <span className="font-semibold text-[var(--gov-navy)]">{h.openCases}</span>
+                        ) : (
+                          <span className="text-muted-foreground">0</span>
+                        )}
                       </TableCell>
                       <TableCell className="hidden md:table-cell">
                         {formatDate(h.lastComplaintDate)}

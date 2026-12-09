@@ -19,7 +19,7 @@ import EmptyState from "@/components/common/empty-state";
 import Timeline, { type TimelineItem } from "@/components/timeline/timeline";
 import { NextStepForm, StageBadge } from "@/components/showcause-detail/case-workflow";
 import { useHospital } from "@/hooks/use-hospitals";
-import { actionsLabel, currentActionLabel, complaintSourceLabel, formatDate, safeDecode, stageOf, letterLabel } from "@/lib/utils";
+import { actionsLabel, currentActionLabel, complaintSourceLabel, formatDate, safeDecode, stageOf, letterLabel, toActions } from "@/lib/utils";
 import type { Showcause } from "@/types";
 
 function Stat({ label, value, accent }: { label: string; value: React.ReactNode; accent: string }) {
@@ -136,6 +136,17 @@ export default function HospitalProfilePage({
     return !min || d < min ? d : min;
   }, undefined);
 
+  const openCases = notices.filter((n) => stageOf(n) !== "closed").length;
+  // Every action ever ordered against this hospital (revoked suspensions included).
+  const ordered = [
+    ...new Set(
+      notices.flatMap((n) => [
+        ...(n.actionOrders ?? []).flatMap((o) => o.actions),
+        ...toActions(n.actionTaken).filter((a) => a !== "show_cause"),
+      ])
+    ),
+  ];
+
   const registerHref = `/submit?${new URLSearchParams({
     hospitalId: hospital.hospitalId,
     hospitalName: hospital.hospitalName,
@@ -162,11 +173,19 @@ export default function HospitalProfilePage({
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat label="Total Records" value={hospital.totalNotices} accent="#0B3D91" />
-        <Stat label="Last Complaint" value={<span className="text-base">{formatDate(hospital.lastComplaintDate)}</span>} accent="#138808" />
-        <Stat label="First Complaint" value={<span className="text-base">{formatDate(firstDate)}</span>} accent="#475569" />
+        <Stat label="Open Cases" value={openCases} accent="#B45309" />
         <Stat
-          label="Latest Action"
-          value={<span className="text-base">{actionsLabel(hospital.latestAction)}</span>}
+          label="Complaints"
+          value={
+            <span className="text-base">
+              {firstDate ? `${formatDate(firstDate)} – ${formatDate(hospital.lastComplaintDate)}` : "-"}
+            </span>
+          }
+          accent="#138808"
+        />
+        <Stat
+          label="Actions Ordered"
+          value={<span className="text-base">{ordered.length ? actionsLabel(ordered) : "None yet"}</span>}
           accent="#E67E22"
         />
       </div>

@@ -15,6 +15,7 @@ import {
   STAGE_OPTIONS,
 } from "@/lib/constants";
 import type { ShowcauseFilters } from "@/types";
+import { DISTRICT_LIST_ID, useDistricts } from "@/hooks/use-districts";
 
 interface FiltersProps {
   filters: ShowcauseFilters;
@@ -60,7 +61,11 @@ function FilterSelect({
 }
 
 export default function Filters({ filters, onChange, onClear }: FiltersProps) {
+  const districts = useDistricts();
   return (
+    <>
+    {/* Suggest districts already in use, so the same district isn't typed three ways. */}
+<datalist id={DISTRICT_LIST_ID}>{districts.map((d) => <option key={d} value={d} />)}</datalist>
     <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 items-end">
       <FilterSelect
         label="Stage"
@@ -86,14 +91,16 @@ export default function Filters({ filters, onChange, onClear }: FiltersProps) {
       <div className="space-y-1.5">
         <label className="text-xs font-semibold text-muted-foreground">District</label>
         <Input
-          placeholder="District"
+          placeholder="All districts"
+          list={DISTRICT_LIST_ID}
+          autoComplete="off"
           value={filters.district || ""}
           onChange={(e) => onChange({ district: e.target.value })}
           className="w-full h-9"
         />
       </div>
       <div className="space-y-1.5">
-        <label className="text-xs font-semibold text-muted-foreground">Submitted From</label>
+        <label className="text-xs font-semibold text-muted-foreground">Letter Date From</label>
         <Input
           type="date"
           value={filters.startDate || ""}
@@ -102,7 +109,7 @@ export default function Filters({ filters, onChange, onClear }: FiltersProps) {
         />
       </div>
       <div className="space-y-1.5">
-        <label className="text-xs font-semibold text-muted-foreground">Submitted To</label>
+        <label className="text-xs font-semibold text-muted-foreground">Letter Date To</label>
         <Input
           type="date"
           value={filters.endDate || ""}
@@ -114,5 +121,6 @@ export default function Filters({ filters, onChange, onClear }: FiltersProps) {
         Clear Filters
       </Button>
     </div>
+    </>
   );
 }

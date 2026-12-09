@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import Showcause from "@/lib/models/showcause";
-import { STAGE_OPTIONS } from "@/lib/constants";
+import { REPLY_DUE_DAYS, STAGE_OPTIONS } from "@/lib/constants";
 
 const STAGE_ORDER: string[] = STAGE_OPTIONS.map((s) => s.value);
 
@@ -48,6 +48,7 @@ export async function GET() {
       last30Days,
       prev30Days,
       thisMonth,
+      overdueReplies,
       byDistrictAgg,
       byActionAgg,
       byStageAgg,
@@ -61,14 +62,22 @@ export async function GET() {
       Showcause.countDocuments({ createdAt: { $gte: thirtyDaysAgo } }),
       Showcause.countDocuments({ createdAt: { $gte: sixtyDaysAgo, $lt: thirtyDaysAgo } }),
       Showcause.countDocuments({ createdAt: { $gte: monthStart } }),
+      // Still waiting for a reply after the deadline.
+      Showcause.countDocuments({
+        stage: "awaiting_reply",
+        letterDate: { $lt: new Date(now.getTime() - REPLY_DUE_DAYS * DAY_MS) },
+      }),
       Showcause.aggregate([
-        { $group: { _id: "$district", count: { $sum: 1 } } },
+        // Group ignoring case/spacing so "patna" and "Patna" are one district.
+        { $group: { _id: { $toLower: { $trim: { input: "$district" } } }, name: { $first: "$district" }, count: { $sum: 1 } } },
         { $sort: { count: -1, _id: 1 } },
         { $limit: 15 },
       ]),
       // A record with several actions counts once under each of them.
       Showcause.aggregate([
         { $unwind: "$actionTaken" },
+        // Show cause is the starting point, not an action taken.
+        { $match: { actionTaken: { $ne: "show_cause" } } },
         { $group: { _id: "$actionTaken", count: { $sum: 1 } } },
         { $sort: { count: -1, _id: 1 } },
       ]),
@@ -130,7 +139,9 @@ export async function GET() {
       last30Days,
       prev30Days,
       thisMonth,
-      byDistrict: byDistrictAgg.map((i: Row) => ({ district: i._id, count: i.count })),
+      overdueReplies,
+      replyDueDays: REPLY_DUE_DAYS,
+      byDistrict: byDistrictAgg.map((i: Row & { name: string }) => ({ district: i.name.trim(), count: i.count })),
       byAction: byActionAgg.map((i: Row) => ({ action: i._id, count: i.count })),
       byStage: (byStageAgg as Row[])
         .sort((a, b) => STAGE_ORDER.indexOf(a._id ?? "") - STAGE_ORDER.indexOf(b._id ?? ""))
