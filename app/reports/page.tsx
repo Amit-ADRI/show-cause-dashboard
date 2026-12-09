@@ -64,7 +64,7 @@ const DEFAULTS: Filters = {
 };
 
 const BASIS_OPTIONS = [
-  { value: "letterDate", label: "Show cause letter date" },
+  { value: "letterDate", label: "Letter date" },
   { value: "complaintDate", label: "Complaint date" },
   { value: "createdAt", label: "Date entered" },
 ];

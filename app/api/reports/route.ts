@@ -10,7 +10,7 @@ import { escapeRegex, formatDate } from "@/lib/utils";
 const MAX_RECORDS = 50_000;
 
 const BASIS = {
-  letterDate: "Show cause letter date",
+  letterDate: "Letter date",
   complaintDate: "Complaint date",
   createdAt: "Date entered",
 } as const;
