@@ -3,8 +3,8 @@ import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import Showcause, { IAuditEntry } from "@/lib/models/showcause";
 import { updateShowcauseSchema } from "@/lib/validations/showcause";
-import { ACTION_LABELS, REVOKE, SHOW_CAUSE } from "@/lib/constants";
-import { formatDate, stageLabel, stageOf, toActions } from "@/lib/utils";
+import { ACTION_LABELS, PENALTY, REVOKE, SHOW_CAUSE, STATE_ACTIONS } from "@/lib/constants";
+import { formatDate, formatRupees, stageLabel, stageOf, toActions } from "@/lib/utils";
 import { readJson } from "@/lib/api";
 
 function notFound() {
@@ -201,6 +201,16 @@ export async function PATCH(
             { status: 400 }
           );
         }
+        // A continuing action (suspension, de-empanelment, stop payment) can't be ordered twice.
+        const repeated = input.actions.filter((a) => STATE_ACTIONS.includes(a) && before.includes(a));
+        if (repeated.length) {
+          const names = repeated.map((a) => ACTION_LABELS[a] || a).join(", ");
+          const message = `${names} ${repeated.length > 1 ? "are" : "is"} already in force on this case.`;
+          return NextResponse.json(
+            { error: message, details: { formErrors: [], fieldErrors: { actions: [message] } } },
+            { status: 400 }
+          );
+        }
         // A further order adds to the actions already in force; revoking lifts the suspension.
         const after =
           via === "further"
@@ -212,6 +222,8 @@ export async function PATCH(
           letterNumber: input.letterNumber,
           letterDate: input.letterDate,
           remarks: input.remarks,
+          // Only kept when a penalty was ordered.
+          penaltyAmount: input.actions.includes(PENALTY) ? input.penaltyAmount : undefined,
           via,
           recordedAt: now,
         });
@@ -224,7 +236,13 @@ export async function PATCH(
         entry = {
           action: input.step === "direct_action" ? "DIRECT_ACTION" : "ACTION_UPDATED",
           note: [
-            `${prefix}${input.actions.map((a) => ACTION_LABELS[a] || a).join(", ")} vide ${letterRef(
+            `${prefix}${input.actions
+              .map((a) =>
+                a === PENALTY && input.penaltyAmount
+                  ? `Penalty of ${formatRupees(input.penaltyAmount)}`
+                  : ACTION_LABELS[a] || a
+              )
+              .join(", ")} vide ${letterRef(
               input.letterNumber,
               input.letterDate
             )}.`,

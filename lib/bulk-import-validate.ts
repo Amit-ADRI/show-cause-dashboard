@@ -54,6 +54,7 @@ export function prepareImportRow(row: ImportRow, submittedAt: Date): Prepared {
     complaintDate: complaintDate ?? "",
     letterNumber: row.letterNumber ?? "",
     letterDate: letterDate ?? "",
+    replyDueDays: row.replyDueDays?.trim() || undefined,
     submittedAt,
   });
 

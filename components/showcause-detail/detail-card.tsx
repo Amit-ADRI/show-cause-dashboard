@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FileText } from "lucide-react";
 import Panel from "@/components/layout/panel";
-import { currentActionLabel, complaintSourceLabel, formatDate, formatDateTime, stageOf } from "@/lib/utils";
+import { currentActionLabel, complaintSourceLabel, formatDate, formatDateTime, isReplyOverdue, replyDueDate, stageOf } from "@/lib/utils";
 import { StageBadge } from "./case-workflow";
 import type { Showcause } from "@/types";
 
@@ -33,6 +33,10 @@ export default function DetailCard({ data }: { data: Showcause }) {
         <Row label="District">{data.district}</Row>
         <Row label="Show Cause Letter No.">{data.letterNumber}</Row>
         <Row label="Letter Date">{data.letterDate ? formatDate(data.letterDate) : "-"}</Row>
+        <Row label="Reply Due By">
+          {replyDueDate(data) ? `${formatDate(replyDueDate(data))} (${data.replyDueDays ?? 15} days)` : "-"}
+          {isReplyOverdue(data) && <span className="ml-2 text-xs font-semibold text-amber-800">Overdue</span>}
+        </Row>
         <Row label="Complaint Source">{complaintSourceLabel(data.complaintSource, data.complaintSourceOther)}</Row>
         <Row label="Complaint Date">{data.complaintDate ? formatDate(data.complaintDate) : "-"}</Row>
         <Row label="Stage"><StageBadge stage={stageOf(data)} /></Row>

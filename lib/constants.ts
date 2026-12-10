@@ -80,8 +80,15 @@ export const STAGE_COLORS: Record<string, string> = Object.fromEntries(
   STAGE_OPTIONS.map((o) => [o.value, o.color])
 );
 
-/** A reply is overdue this many days after the show cause letter (dashboard, filters, reports default). */
+/** Default days allowed for a reply; each show cause sets its own (older records use this). */
 export const REPLY_DUE_DAYS = 15;
+
+/**
+ * Actions that are a continuing state: while one is in force it cannot be ordered again
+ * (a suspended hospital can't be suspended twice). FIR and penalty can be repeated.
+ */
+export const STATE_ACTIONS = ["suspension", "de_empanelled", "stop_payment"];
+export const PENALTY = "penalty";
 
 export const DECISION_LABELS: Record<string, string> = {
   direct_action: "Direct Action",

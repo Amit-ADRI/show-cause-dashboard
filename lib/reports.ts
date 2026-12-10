@@ -18,7 +18,7 @@ import { stageOf, toActions } from "@/lib/utils";
 /* Types                                                               */
 /* ------------------------------------------------------------------ */
 
-export type ColumnType = "text" | "number" | "date" | "percent" | "days";
+export type ColumnType = "text" | "number" | "date" | "percent" | "days" | "currency";
 
 export interface ReportColumn {
   key: string;
@@ -57,6 +57,8 @@ export interface ReportSummary {
   committeeReferred: number;
   directAction: number;
   actionOrders: number;
+  /** Total of all penalty amounts ordered (rupees). */
+  totalPenalty: number;
   avgDaysToReply: number | null;
   avgDaysToAction: number | null;
   avgDaysToClose: number | null;
@@ -80,6 +82,7 @@ export interface ReportRecord {
   district: string;
   letterNumber?: string;
   letterDate?: Date | string;
+  replyDueDays?: number;
   complaintSource?: string;
   complaintSourceOther?: string;
   complaintDate?: Date | string;
@@ -94,6 +97,7 @@ export interface ReportRecord {
     letterNumber: string;
     letterDate: Date | string;
     remarks?: string;
+    penaltyAmount?: number;
     via: string;
   }[];
   closure?: { date: Date | string; remarks: string; previousStage?: string };
@@ -102,8 +106,8 @@ export interface ReportRecord {
 }
 
 export interface ReportOptions {
-  /** A reply is overdue when no reply is recorded this many days after the letter. */
-  replyDueDays: number;
+  /** Reply days for records saved before each case had its own deadline. */
+  defaultReplyDays: number;
   /** "Today" for ageing; injectable for tests. */
   now?: Date;
 }
@@ -219,6 +223,11 @@ export function buildReport(
       since,
       daysInStage: since ? Math.max(0, daysBetween(since, now) ?? 0) : 0,
       daysSinceLetter: r.letterDate ? Math.max(0, daysBetween(r.letterDate, now) ?? 0) : null,
+      replyDays: r.replyDueDays ?? opts.defaultReplyDays,
+      replyDueBy: r.letterDate
+        ? isoDay(new Date(toDate(r.letterDate)!.getTime() + (r.replyDueDays ?? opts.defaultReplyDays) * DAY))
+        : null,
+      penaltyTotal: orders.reduce((s, o) => s + (o.penaltyAmount ?? 0), 0),
     };
   });
 
@@ -228,7 +237,7 @@ export function buildReport(
   const closed = rows.filter((x) => !x.open);
   const replied = rows.filter((x) => x.r.reply);
   const overdue = rows.filter(
-    (x) => x.stage === "awaiting_reply" && x.daysSinceLetter !== null && x.daysSinceLetter > opts.replyDueDays
+    (x) => x.stage === "awaiting_reply" && x.replyDueBy !== null && x.replyDueBy < today
   );
 
   const summary: ReportSummary = {
@@ -248,6 +257,7 @@ export function buildReport(
     committeeReferred: rows.filter((x) => x.r.decision === "committee_review").length,
     directAction: rows.filter((x) => x.r.decision === "direct_action").length,
     actionOrders: rows.reduce((s, x) => s + x.orders.length, 0),
+    totalPenalty: rows.reduce((s, x) => s + x.penaltyTotal, 0),
     avgDaysToReply: avg(rows.map((x) => x.daysToReply)),
     avgDaysToAction: avg(rows.map((x) => x.daysToAction)),
     avgDaysToClose: avg(rows.map((x) => x.daysToClose)),
@@ -344,6 +354,7 @@ export function buildReport(
         open: list.filter((x) => x.open).length,
         closed: list.filter((x) => !x.open).length,
         actions: ordered.size ? actionText(ACTION_CODES.filter((a) => ordered.has(a))) : "-",
+        penalty: list.reduce((s, x) => s + x.penaltyTotal, 0) || null,
         lastLetter: isoDay(latest.r.letterDate),
         repeat: list.length > 1 ? "Yes" : "No",
       } as ReportRow;
@@ -361,11 +372,12 @@ export function buildReport(
       { key: "open", label: "Open", type: "number" },
       { key: "closed", label: "Closed", type: "number" },
       { key: "actions", label: "Actions ordered" },
+      { key: "penalty", label: "Penalty imposed", type: "currency" },
       { key: "lastLetter", label: "Latest letter", type: "date" },
       { key: "repeat", label: "Repeat case" },
     ],
     rows: hospitalRows,
-    totals: totalsOf(hospitalRows, { hospital: "Total" }, ["total", "open", "closed"]),
+    totals: totalsOf(hospitalRows, { hospital: "Total" }, ["total", "open", "closed", "penalty"]),
   });
 
   /* ---------------- 4. source-wise ---------------- */
@@ -409,6 +421,7 @@ export function buildReport(
       viaCommittee: withA.filter(({ o }) => o.via === "committee_review").length,
       further: withA.filter(({ o }) => o.via === "further").length,
       inForce: rows.filter((x) => x.acts.includes(a)).length,
+      amount: a === "penalty" ? withA.reduce((s, { o }) => s + (o.penaltyAmount ?? 0), 0) : null,
     };
   });
   sections.push({
@@ -424,6 +437,7 @@ export function buildReport(
       { key: "viaCommittee", label: "After committee", type: "number" },
       { key: "further", label: "Further action", type: "number" },
       { key: "inForce", label: "Currently in force", type: "number" },
+      { key: "amount", label: "Total amount", type: "currency" },
     ],
     rows: actionRows,
   });
@@ -438,6 +452,7 @@ export function buildReport(
       { key: "orderDate", label: "Order date", type: "date" },
       { key: "orderLetter", label: "Order letter no." },
       { key: "actions", label: "Action(s)" },
+      { key: "penalty", label: "Penalty amount", type: "currency" },
       { key: "hospital", label: "Hospital" },
       { key: "district", label: "District" },
       { key: "showCause", label: "Show cause letter no." },
@@ -449,6 +464,7 @@ export function buildReport(
         orderDate: isoDay(o.letterDate),
         orderLetter: o.letterNumber,
         actions: actionText(o.actions),
+        penalty: o.penaltyAmount ?? null,
         hospital: x.r.hospitalName,
         district: x.r.district,
         showCause: x.r.letterNumber || "-",
@@ -485,13 +501,14 @@ export function buildReport(
   sections.push({
     key: "pending",
     title: "Pending Cases – List",
-    description: `Every open case, longest-waiting first. Replies are overdue after ${opts.replyDueDays} days.`,
+    description: "Every open case, longest-waiting first. A reply is overdue once its case's reply deadline has passed.",
     columns: [
       { key: "letterNo", label: "Letter no." },
       { key: "letterDate", label: "Letter date", type: "date" },
       { key: "hospital", label: "Hospital" },
       { key: "district", label: "District" },
       { key: "stage", label: "Stage" },
+      { key: "replyDueBy", label: "Reply due by", type: "date" },
       { key: "since", label: "In stage since", type: "date" },
       { key: "days", label: "Days in stage", type: "days" },
       { key: "ageing", label: "Ageing" },
@@ -505,11 +522,12 @@ export function buildReport(
         hospital: x.r.hospitalName,
         district: x.r.district,
         stage: STAGE_LABELS[x.stage] || x.stage,
+        replyDueBy: x.replyDueBy,
         since: isoDay(x.since),
         days: x.daysInStage,
         ageing: bucketOf(x.daysInStage).label,
         flag:
-          x.stage === "awaiting_reply" && x.daysSinceLetter !== null && x.daysSinceLetter > opts.replyDueDays
+          x.stage === "awaiting_reply" && x.replyDueBy !== null && x.replyDueBy < today
             ? "Reply overdue"
             : "",
       })),
@@ -617,11 +635,13 @@ export function buildReport(
       { key: "complaintDate", label: "Complaint date", type: "date" },
       { key: "stage", label: "Stage" },
       { key: "reply", label: "Reply" },
+      { key: "replyDueBy", label: "Reply due by", type: "date" },
       { key: "replyDate", label: "Reply date", type: "date" },
       { key: "decision", label: "Decision" },
       { key: "committee", label: "Committee" },
       { key: "actions", label: "Actions in force" },
       { key: "orders", label: "Action orders" },
+      { key: "penalty", label: "Penalty total", type: "currency" },
       { key: "closedOn", label: "Closed on", type: "date" },
       { key: "remarks", label: "Remarks" },
     ],
@@ -636,11 +656,13 @@ export function buildReport(
         complaintDate: isoDay(x.r.complaintDate),
         stage: STAGE_LABELS[x.stage] || x.stage,
         reply: x.r.reply ? (x.r.reply.received ? "Received" : "Not received") : "Pending",
+        replyDueBy: x.replyDueBy,
         replyDate: x.r.reply?.received ? isoDay(x.r.reply.date) : null,
         decision: DECISION_LABELS[x.r.decision ?? ""] || "",
         committee: x.r.committeeReview?.committeeName || "",
         actions: x.acts.length ? actionText(x.acts) : "",
         orders: x.orders.map((o) => `${actionText(o.actions)} (${o.letterNumber})`).join("; "),
+        penalty: x.penaltyTotal || null,
         closedOn: isoDay(x.r.closure?.date),
         remarks: x.r.remarks || "",
       }))

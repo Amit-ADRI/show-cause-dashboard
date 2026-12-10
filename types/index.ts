@@ -24,6 +24,7 @@ export interface ActionOrder {
   letterNumber: string;
   letterDate: string;
   remarks: string;
+  penaltyAmount?: number;
   /** direct_action | committee_review | further */
   via: string;
   recordedAt: string;
@@ -47,6 +48,8 @@ export interface Showcause {
   actionTaken: string[] | string;
   letterNumber?: string;
   letterDate?: string;
+  /** Days allowed for the reply (older records: default 15). */
+  replyDueDays?: number;
   stage?: string;
   reply?: Reply;
   decision?: string;

@@ -2,6 +2,8 @@ import { z } from "zod";
 import { normalizeDistrict } from "@/lib/utils";
 import {
   ACTION_VALUES,
+  PENALTY,
+  REPLY_DUE_DAYS,
   COMPLAINT_SOURCE_OPTIONS,
   COMPLAINT_SOURCE_VALUES,
 } from "@/lib/constants";
@@ -98,6 +100,16 @@ const baseCreateSchema = z.object({
   complaintDate: optionalDate.refine(notFuture, "Complaint date cannot be in the future"),
   letterNumber: text(LIMITS.letterNumber).optional().default(""),
   letterDate: optionalDate.refine(notFuture, "Letter date cannot be in the future"),
+  replyDueDays: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? undefined : v),
+    z.coerce
+      .number({ error: "Enter the number of days" })
+      .int("Enter whole days")
+      .min(1, "At least 1 day")
+      .max(365, "At most 365 days")
+      .optional()
+      .default(REPLY_DUE_DAYS)
+  ),
   sourceId: z.string().max(LIMITS.name).optional().default(""),
   submittedAt: dateField,
 });
@@ -152,7 +164,20 @@ const actionOrderFields = {
   letterNumber: requiredText("Letter number is required", LIMITS.letterNumber),
   letterDate: requiredDate("Letter date"),
   remarks: text().optional().default(""),
+  penaltyAmount: z.preprocess(
+    (v) => (v === "" || v === null ? undefined : v),
+    z.coerce
+      .number({ error: "Enter the penalty amount" })
+      .positive("Penalty amount must be more than 0")
+      .max(1_000_000_000, "Amount is too large")
+      .optional()
+  ),
 };
+
+/** A penalty must state its amount; the amount means nothing without a penalty. */
+const penaltyRule = <T extends { actions: string[]; penaltyAmount?: number }>(d: T) =>
+  !d.actions.includes(PENALTY) || (d.penaltyAmount ?? 0) > 0;
+const penaltyIssue = { message: "Enter the penalty amount", path: ["penaltyAmount"] };
 
 export const updateShowcauseSchema = z.discriminatedUnion("step", [
   /** Was a reply to the show cause received? */
@@ -168,7 +193,7 @@ export const updateShowcauseSchema = z.discriminatedUnion("step", [
       path: ["remarks"],
     }),
   /** Decision: act directly. */
-  z.object({ step: z.literal("direct_action"), ...actionOrderFields }),
+  z.object({ step: z.literal("direct_action"), ...actionOrderFields }).refine(penaltyRule, penaltyIssue),
   /** Decision: refer to committee, with its findings. */
   z.object({
     step: z.literal("committee_review"),
@@ -177,7 +202,7 @@ export const updateShowcauseSchema = z.discriminatedUnion("step", [
     reviewDate: requiredDate("Review date"),
   }),
   /** Action after committee review, or a further action on a closed case. */
-  z.object({ step: z.literal("action"), ...actionOrderFields }),
+  z.object({ step: z.literal("action"), ...actionOrderFields }).refine(penaltyRule, penaltyIssue),
   /** Close the case (from any open stage). */
   z.object({
     step: z.literal("close"),

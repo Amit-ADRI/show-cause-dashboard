@@ -21,6 +21,7 @@ export type ImportField =
   | "complaintDate"
   | "letterNumber"
   | "letterDate"
+  | "replyDueDays"
   | "actionTaken"
   | "remarks"
   | "requiredDocuments";
@@ -43,6 +44,7 @@ export const IMPORT_COLUMNS: ImportColumn[] = [
   { field: "district", header: "District", required: true, help: "District of the hospital", example: "Patna", aliases: ["districtname"] },
   { field: "letterNumber", header: "Letter Number", required: false, help: "Show cause letter number", example: "SHA/GRV/2026/101", aliases: ["letterno", "showcauseletterno", "letter", "refno"] },
   { field: "letterDate", header: "Letter Date", required: false, help: "Show cause letter date: DD-MM-YYYY, DD/MM/YYYY or YYYY-MM-DD", example: "20-03-2026", aliases: ["dateofletter", "showcausedate", "letterdated"] },
+  { field: "replyDueDays", header: "Reply Days", required: false, help: "Days allowed for the reply (1-365); blank = 15", example: "15", aliases: ["replywithin", "replydays", "replyduedays", "daysforreply"] },
   { field: "complaintSource", header: "Complaint Source", required: false, help: COMPLAINT_SOURCE_OPTIONS.map((o) => o.label).join(", "), example: "Grievance", aliases: ["source", "sourceofcomplaint"] },
   { field: "complaintSourceOther", header: "Complaint Source (Other)", required: false, help: "Required only when Complaint Source is Others", example: "", aliases: ["othersource", "specifysource", "sourceother", "complaintsourceother"] },
   { field: "complaintDate", header: "Complaint Date", required: false, help: "DD-MM-YYYY, DD/MM/YYYY or YYYY-MM-DD; not in the future", example: "15-03-2026", aliases: ["dateofcomplaint", "date"] },

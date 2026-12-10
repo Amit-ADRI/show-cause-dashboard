@@ -16,8 +16,8 @@ import {
 } from "@/components/ui/select";
 import PageHeader from "@/components/layout/page-header";
 import Panel from "@/components/layout/panel";
-import { COMPLAINT_SOURCE_OPTIONS, INITIAL_ACTION_OPTIONS, SHOW_CAUSE } from "@/lib/constants";
-import { todayInputValue } from "@/lib/utils";
+import { COMPLAINT_SOURCE_OPTIONS, INITIAL_ACTION_OPTIONS, REPLY_DUE_DAYS, SHOW_CAUSE } from "@/lib/constants";
+import { formatDate, replyDueDate, todayInputValue } from "@/lib/utils";
 import { LIMITS, MIN_DATE } from "@/lib/validations/showcause";
 import { DISTRICT_LIST_ID, useDistricts } from "@/hooks/use-districts";
 import HospitalLookup from "@/components/submit/hospital-lookup";
@@ -33,6 +33,7 @@ type FormState = {
   complaintDate: string;
   letterNumber: string;
   letterDate: string;
+  replyDueDays: string;
   actionTaken: string;
   remarks: string;
   requiredDocuments: string;
@@ -47,6 +48,7 @@ const emptyForm = (): FormState => ({
   complaintDate: "",
   letterNumber: "",
   letterDate: todayInputValue(),
+  replyDueDays: String(REPLY_DUE_DAYS),
   actionTaken: SHOW_CAUSE,
   remarks: "",
   requiredDocuments: "",
@@ -128,6 +130,9 @@ function SubmitForm() {
     if (!form.letterDate) e.letterDate = "Letter date is required";
     else if (form.letterDate > todayInputValue()) e.letterDate = "Date cannot be in the future";
     else if (form.letterDate < MIN_DATE) e.letterDate = "Date is too far in the past. Check the year.";
+    const days = Number(form.replyDueDays);
+    if (!form.replyDueDays.trim()) e.replyDueDays = "Enter the number of days allowed for the reply";
+    else if (!Number.isInteger(days) || days < 1 || days > 365) e.replyDueDays = "Enter whole days between 1 and 365";
     if (form.complaintDate && form.complaintDate < MIN_DATE)
       e.complaintDate = "Date is too far in the past. Check the year.";
     else if (!e.complaintDate && form.complaintDate && form.letterDate && form.complaintDate > form.letterDate)
@@ -339,6 +344,27 @@ function SubmitForm() {
                 onChange={onInput}
                 aria-invalid={!!errors.letterDate}
               />
+            </Field>
+            <Field label="Reply Within (days)" required error={errors.replyDueDays}>
+              <Input
+                type="number"
+                name="replyDueDays"
+                inputMode="numeric"
+                min={1}
+                max={365}
+                value={form.replyDueDays}
+                onChange={onInput}
+                aria-invalid={!!errors.replyDueDays}
+              />
+              {/* Show the actual deadline so the officer can check it against the letter. */}
+              {!errors.replyDueDays && form.letterDate && Number(form.replyDueDays) > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Reply due by{" "}
+                  <span className="font-medium text-foreground">
+                    {formatDate(replyDueDate({ letterDate: form.letterDate, replyDueDays: Number(form.replyDueDays) }))}
+                  </span>
+                </p>
+              )}
             </Field>
             <Field label="Action / Remarks" hint="optional" error={errors.remarks} className="sm:col-span-2">
               <Textarea name="remarks" maxLength={LIMITS.text} value={form.remarks} onChange={onInput} placeholder="Grounds for the show cause / details of the issue..." rows={4} aria-invalid={!!errors.remarks} />

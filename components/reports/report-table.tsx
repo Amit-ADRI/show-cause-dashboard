@@ -10,7 +10,7 @@ import { formatCell, sortRows } from "./export";
 /** Rows rendered on screen; downloads always contain everything. */
 const SCREEN_LIMIT = 500;
 
-const isNumeric = (t?: string) => t === "number" || t === "days" || t === "percent";
+const isNumeric = (t?: string) => t === "number" || t === "days" || t === "percent" || t === "currency";
 
 /** Sortable, searchable report table with a sticky header and a totals row. */
 export default function ReportTable({ section }: { section: ReportSection }) {

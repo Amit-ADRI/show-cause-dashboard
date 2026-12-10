@@ -3,7 +3,7 @@
  * Libraries are imported on demand so they only load when someone downloads.
  */
 import { ORG } from "@/lib/constants";
-import { formatDate, formatDateTime } from "@/lib/utils";
+import { formatDate, formatDateTime, formatRupees } from "@/lib/utils";
 import type { Cell, ReportBundle, ReportColumn, ReportRow, ReportSection, ReportSummary } from "@/lib/reports";
 
 /** Display text for a cell (also used in PDF and CSV). */
@@ -14,6 +14,8 @@ export function formatCell(value: Cell | undefined, type: ReportColumn["type"]):
       return formatDate(String(value));
     case "percent":
       return `${value}%`;
+    case "currency":
+      return formatRupees(Number(value));
     case "number":
     case "days":
       return Number(value).toLocaleString("en-IN");
@@ -25,7 +27,7 @@ export function formatCell(value: Cell | undefined, type: ReportColumn["type"]):
 /** Typed value for Excel: real numbers stay numbers so officers can sum/filter. */
 function excelValue(value: Cell | undefined, type: ReportColumn["type"]): string | number {
   if (value === null || value === undefined || value === "") return "";
-  if (type === "number" || type === "days" || type === "percent") return Number(value);
+  if (type === "number" || type === "days" || type === "percent" || type === "currency") return Number(value);
   if (type === "date") return formatDate(String(value));
   return String(value);
 }
@@ -48,6 +50,7 @@ export function summaryRows(s: ReportSummary): [string, string][] {
     ["Referred to committee", n(s.committeeReferred)],
     ["Direct action", n(s.directAction)],
     ["Action orders issued", n(s.actionOrders)],
+    ["Total penalty imposed", formatRupees(s.totalPenalty)],
     ["Avg. days: letter to reply", n(s.avgDaysToReply)],
     ["Avg. days: letter to first action", n(s.avgDaysToAction)],
     ["Avg. days: letter to closure", n(s.avgDaysToClose)],
@@ -142,7 +145,7 @@ export function exportCsv(bundle: ReportBundle, section: ReportSection) {
 const NAVY: [number, number, number] = [11, 61, 145];
 
 /** PDF fonts are Latin-1: swap characters it can't draw. */
-const pdfText = (s: string) => s.replace(/[–—]/g, "-").replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+const pdfText = (s: string) => s.replace(/₹/g, "Rs. ").replace(/[–—]/g, "-").replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
 
 export async function exportPdf(bundle: ReportBundle, sections: ReportSection[], title: string) {
   const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
@@ -194,7 +197,7 @@ export async function exportPdf(bundle: ReportBundle, sections: ReportSection[],
     newPage();
     const y = pageHeader(s.title, s.description);
     const wide = s.columns.length > 10;
-    const numeric = (c: ReportColumn) => c.type === "number" || c.type === "days" || c.type === "percent";
+    const numeric = (c: ReportColumn) => c.type === "number" || c.type === "days" || c.type === "percent" || c.type === "currency";
     autoTable(doc, {
       startY: y,
       head: [s.columns.map((c) => pdfText(c.label))],

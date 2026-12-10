@@ -27,6 +27,7 @@ const bodySchema = z.object({
         complaintDate: cell,
         letterNumber: cell,
         letterDate: cell,
+        replyDueDays: cell,
         actionTaken: cell,
         remarks: cell,
         requiredDocuments: cell,

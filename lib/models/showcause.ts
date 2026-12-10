@@ -33,6 +33,8 @@ export interface IActionOrder {
   letterNumber: string;
   letterDate: Date;
   remarks: string;
+  /** Amount in rupees when the order includes a penalty. */
+  penaltyAmount?: number;
   /** direct_action | committee_review | further (added after an earlier order) */
   via: string;
   recordedAt: Date;
@@ -57,6 +59,8 @@ export interface IShowcause extends Document {
   /** Show cause letter. */
   letterNumber: string;
   letterDate?: Date;
+  /** Days the hospital has to reply to the show cause letter. */
+  replyDueDays: number;
   stage: string;
   reply?: IReply;
   decision: string;
@@ -109,6 +113,7 @@ const actionOrderSchema = new Schema<IActionOrder>(
     letterNumber: { type: String, required: true, trim: true },
     letterDate: { type: Date, required: true },
     remarks: { type: String, default: "" },
+    penaltyAmount: { type: Number, min: 0 },
     via: { type: String, required: true },
     recordedAt: { type: Date, default: Date.now },
   },
@@ -135,6 +140,7 @@ const showcauseSchema = new Schema<IShowcause>(
     actionTaken: { type: [String], default: ["show_cause"], index: true },
     letterNumber: { type: String, default: "", trim: true },
     letterDate: { type: Date },
+    replyDueDays: { type: Number, default: 15, min: 1 },
     stage: { type: String, default: "awaiting_reply", index: true },
     reply: { type: replySchema },
     decision: { type: String, default: "" },

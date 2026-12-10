@@ -3,7 +3,7 @@ import { connectDB } from "@/lib/db";
 import Showcause from "@/lib/models/showcause";
 import { dashboardSubmitSchema } from "@/lib/validations/showcause";
 import { SHOW_CAUSE } from "@/lib/constants";
-import { complaintSourceLabel, formatDate } from "@/lib/utils";
+import { complaintSourceLabel, formatDate, replyDueDate } from "@/lib/utils";
 import { findByLetterNumber, letterTaken, readJson } from "@/lib/api";
 
 export async function POST(request: Request) {
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
           action: "CREATED",
           note: `Show cause issued vide Letter No. ${data.letterNumber} dated ${formatDate(
             data.letterDate
-          )}.${source}`,
+          )}. Reply due within ${data.replyDueDays} days (by ${formatDate(replyDueDate(data))}).${source}`,
           timestamp: now,
           eventDate: data.letterDate,
           toValue: SHOW_CAUSE,

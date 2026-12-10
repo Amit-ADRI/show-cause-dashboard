@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import EmptyState from "@/components/common/empty-state";
-import { currentActionLabel, complaintSourceLabel, formatDate, stageOf, letterLabel } from "@/lib/utils";
+import { currentActionLabel, complaintSourceLabel, formatDate, isReplyOverdue, stageOf, letterLabel } from "@/lib/utils";
 import { StageBadge } from "@/components/showcause-detail/case-workflow";
 import type { Showcause } from "@/types";
 
@@ -186,6 +186,9 @@ export default function DataTable({
                   </TableCell>
                   <TableCell>
                     <StageBadge stage={stageOf(item)} />
+                    {isReplyOverdue(item) && (
+                      <div className="text-[11px] font-semibold text-amber-800 mt-0.5">Reply overdue</div>
+                    )}
                   </TableCell>
                   <TableCell className="hidden lg:table-cell max-w-[220px] truncate" title={currentActionLabel(item)}>
                     {currentActionLabel(item)}

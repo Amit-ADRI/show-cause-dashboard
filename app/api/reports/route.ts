@@ -3,7 +3,7 @@ import { z } from "zod";
 import { connectDB } from "@/lib/db";
 import Showcause from "@/lib/models/showcause";
 import { buildReport, isoDay, periodRange, PERIOD_OPTIONS, type ReportRecord } from "@/lib/reports";
-import { ACTION_LABELS, COMPLAINT_SOURCE_LABELS, STAGE_LABELS } from "@/lib/constants";
+import { ACTION_LABELS, COMPLAINT_SOURCE_LABELS, REPLY_DUE_DAYS, STAGE_LABELS } from "@/lib/constants";
 import { escapeRegex, formatDate } from "@/lib/utils";
 
 /** Reports are computed in memory; beyond this the caller is told the figures are partial. */
@@ -31,7 +31,6 @@ const reportQuerySchema = z.object({
   stage: z.string().max(50).optional(),
   action: z.string().max(50).optional(),
   source: z.string().max(50).optional(),
-  replyDueDays: z.coerce.number().int().min(1).max(365).catch(15).default(15),
 });
 
 export async function GET(request: NextRequest) {
@@ -87,7 +86,7 @@ export async function GET(request: NextRequest) {
     await connectDB();
     const records = await Showcause.find(filter)
       .select({
-        hospitalName: 1, hospitalId: 1, district: 1, letterNumber: 1, letterDate: 1,
+        hospitalName: 1, hospitalId: 1, district: 1, letterNumber: 1, letterDate: 1, replyDueDays: 1,
         complaintSource: 1, complaintSourceOther: 1, complaintDate: 1, remarks: 1,
         actionTaken: 1, stage: 1, reply: 1, decision: 1, committeeReview: 1,
         actionOrders: 1, closure: 1, createdAt: 1,
@@ -100,7 +99,7 @@ export async function GET(request: NextRequest) {
     const truncated = records.length > MAX_RECORDS;
     const report = buildReport(
       (truncated ? records.slice(0, MAX_RECORDS) : records) as unknown as ReportRecord[],
-      { replyDueDays: q.replyDueDays },
+      { defaultReplyDays: REPLY_DUE_DAYS },
       { filterText, truncated }
     );
     return NextResponse.json(report);

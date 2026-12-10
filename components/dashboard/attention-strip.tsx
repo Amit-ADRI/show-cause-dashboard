@@ -20,7 +20,7 @@ export default function AttentionStrip() {
     {
       label: "Replies overdue",
       value: data?.overdueReplies ?? 0,
-      hint: `No reply ${data?.replyDueDays ?? 15}+ days after the letter`,
+      hint: "Reply deadline passed, no reply",
       href: noticesHref({ overdue: "1" }),
       icon: Clock,
       urgent: (data?.overdueReplies ?? 0) > 0,

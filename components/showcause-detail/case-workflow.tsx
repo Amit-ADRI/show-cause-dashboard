@@ -5,9 +5,9 @@ import { Check, CircleDot, Circle, Lock, LockOpen, Plus, TriangleAlert, X } from
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { ACTION_OPTIONS, DECISION_LABELS, REVOKE_OPTION, STAGE_COLORS } from "@/lib/constants";
+import { ACTION_OPTIONS, DECISION_LABELS, PENALTY, REVOKE_OPTION, STAGE_COLORS, STATE_ACTIONS } from "@/lib/constants";
 import { LIMITS, MIN_DATE } from "@/lib/validations/showcause";
-import { actionsLabel, cn, formatDate, stageLabel, stageOf, toActions, todayInputValue } from "@/lib/utils";
+import { actionsLabel, cn, formatDate, formatRupees, isReplyOverdue, replyDueDate, stageLabel, stageOf, toActions, todayInputValue } from "@/lib/utils";
 import type { Showcause } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -272,6 +272,7 @@ function ActionOrderForm({
   step,
   submitLabel,
   options = ACTION_OPTIONS,
+  inForce = [],
   minDate = MIN_DATE,
   onSaved,
   onCancel,
@@ -279,8 +280,11 @@ function ActionOrderForm({
   step: "direct_action" | "action";
   submitLabel: string;
   options?: readonly { value: string; label: string }[];
+  /** Actions currently in force on the case; continuing ones can't be ordered again. */
+  inForce?: string[];
 }) {
   const [actions, setActions] = useState<string[]>([]);
+  const [penaltyAmount, setPenaltyAmount] = useState("");
   const [letterNumber, setLetterNumber] = useState("");
   const [letterDate, setLetterDate] = useState(todayInputValue());
   const [remarks, setRemarks] = useState("");
@@ -302,6 +306,10 @@ function ActionOrderForm({
     if (d) fe.letterDate = d;
     if (actions.includes("revoke") && actions.includes("suspension"))
       fe.actions = "Revoke and Suspension cannot be ordered in the same letter";
+    const withPenalty = actions.includes(PENALTY);
+    const amount = Number(penaltyAmount);
+    if (withPenalty && (!penaltyAmount.trim() || !(amount > 0)))
+      fe.penaltyAmount = "Enter the penalty amount in rupees";
     setErrors(fe);
     if (Object.keys(fe).length) return;
 
@@ -309,7 +317,14 @@ function ActionOrderForm({
     setError(null);
     // Keep the order of the option list, not the click order.
     const ordered = options.map((o) => o.value).filter((v) => actions.includes(v));
-    const r = await saveStep(id, { step, actions: ordered, letterNumber, letterDate, remarks });
+    const r = await saveStep(id, {
+      step,
+      actions: ordered,
+      letterNumber,
+      letterDate,
+      remarks,
+      ...(withPenalty ? { penaltyAmount: amount } : {}),
+    });
     setLoading(false);
     if (r.ok) onSaved();
     else {
@@ -324,27 +339,61 @@ function ActionOrderForm({
         <div className="flex flex-wrap gap-2" role="group" aria-label="Actions">
           {options.map((o) => {
             const on = actions.includes(o.value);
+            // A suspension in force can't be suspended again (same for de-empanelment / stop payment).
+            const locked = STATE_ACTIONS.includes(o.value) && inForce.includes(o.value);
             return (
               <button
                 key={o.value}
                 type="button"
                 aria-pressed={on}
+                disabled={locked}
+                title={locked ? `${o.label} is already in force on this case` : undefined}
                 onClick={() => toggle(o.value)}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
-                  on
-                    ? "border-[var(--gov-saffron,#E67E22)] bg-orange-50 text-orange-900"
-                    : "border-border bg-white/60 hover:bg-secondary/60",
-                  errors.actions && !actions.length && "border-destructive"
+                  locked
+                    ? "border-dashed border-border bg-secondary/50 text-muted-foreground cursor-not-allowed"
+                    : on
+                      ? "border-[var(--gov-saffron,#E67E22)] bg-orange-50 text-orange-900"
+                      : "border-border bg-white/60 hover:bg-secondary/60",
+                  errors.actions && !actions.length && !locked && "border-destructive"
                 )}
               >
-                {on ? <Check className="size-3.5" /> : <Plus className="size-3.5 text-muted-foreground" />}
+                {locked ? (
+                  <Lock className="size-3.5" />
+                ) : on ? (
+                  <Check className="size-3.5" />
+                ) : (
+                  <Plus className="size-3.5 text-muted-foreground" />
+                )}
                 {o.label}
+                {locked && <span className="text-[11px] font-normal">(in force)</span>}
               </button>
             );
           })}
         </div>
       </Field>
+      {actions.includes(PENALTY) && (
+        <Field label="Penalty Amount (₹)" required error={errors.penaltyAmount} className="sm:max-w-xs">
+          <Input
+            type="number"
+            inputMode="decimal"
+            min={1}
+            step="any"
+            value={penaltyAmount}
+            onChange={(e) => {
+              setPenaltyAmount(e.target.value);
+              setErrors((p) => ({ ...p, penaltyAmount: "" }));
+            }}
+            placeholder="e.g. 50000"
+            className="h-9"
+            aria-invalid={!!errors.penaltyAmount}
+          />
+          {Number(penaltyAmount) > 0 && (
+            <p className="text-xs text-muted-foreground">{formatRupees(Number(penaltyAmount))}</p>
+          )}
+        </Field>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Letter Number" required error={errors.letterNumber}>
           <Input
@@ -373,7 +422,7 @@ function ActionOrderForm({
           rows={3}
           value={remarks}
           onChange={(e) => setRemarks(e.target.value)}
-          placeholder="e.g. penalty amount, suspension period, FIR details..."
+          placeholder="e.g. suspension period, FIR number, payment details..."
         />
       </Field>
       <FormFooter loading={loading} label={submitLabel} error={error} onCancel={onCancel} />
@@ -692,6 +741,7 @@ function NextStepBody({ data, onUpdated, minDate }: { data: Showcause; onUpdated
           id={data._id}
           step="action"
           minDate={minDate}
+          inForce={toActions(data.actionTaken)}
           submitLabel="Save Further Action"
           // Revoke is only meaningful while a suspension is in force.
           options={
@@ -844,6 +894,11 @@ export function WorkflowSteps({ data }: { data: Showcause }) {
         ) : (
           <p>Letter details not recorded</p>
         )}
+        {replyDueDate(data) && (
+          <Detail label="Reply due by">
+            {formatDate(replyDueDate(data))} ({data.replyDueDays ?? 15} days)
+          </Detail>
+        )}
       </Step>
 
       <Step n={2} title="Reply from Hospital" state={replyState}>
@@ -858,6 +913,10 @@ export function WorkflowSteps({ data }: { data: Showcause }) {
           )
         ) : replyState === "skipped" ? (
           <p>{skippedText}</p>
+        ) : isReplyOverdue(data) ? (
+          <p className="inline-flex items-center gap-1.5 rounded-sm bg-amber-50 px-2 py-1 text-amber-900 ring-1 ring-amber-300">
+            <TriangleAlert className="size-3.5" /> Overdue: the reply deadline ({formatDate(replyDueDate(data))}) has passed
+          </p>
         ) : null}
       </Step>
 
@@ -879,6 +938,7 @@ export function WorkflowSteps({ data }: { data: Showcause }) {
         {orders.map((o, i) => (
           <div key={i} className={cn(i > 0 && "pt-2 mt-2 border-t border-border/60")}>
             <p className="font-medium text-foreground">{actionsLabel(o.actions)}</p>
+            {o.penaltyAmount ? <Detail label="Penalty amount">{formatRupees(o.penaltyAmount)}</Detail> : null}
             <Detail label="Letter">
               {o.letterNumber} dated {formatDate(o.letterDate)}
             </Detail>

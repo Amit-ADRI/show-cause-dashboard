@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import Showcause from "@/lib/models/showcause";
 import { REPLY_DUE_DAYS, STAGE_OPTIONS } from "@/lib/constants";
+import { overdueExpr } from "@/lib/utils";
 
 const STAGE_ORDER: string[] = STAGE_OPTIONS.map((s) => s.value);
 
@@ -63,10 +64,7 @@ export async function GET() {
       Showcause.countDocuments({ createdAt: { $gte: sixtyDaysAgo, $lt: thirtyDaysAgo } }),
       Showcause.countDocuments({ createdAt: { $gte: monthStart } }),
       // Still waiting for a reply after the deadline.
-      Showcause.countDocuments({
-        stage: "awaiting_reply",
-        letterDate: { $lt: new Date(now.getTime() - REPLY_DUE_DAYS * DAY_MS) },
-      }),
+      Showcause.countDocuments({ stage: "awaiting_reply", $expr: overdueExpr(now) }),
       Showcause.aggregate([
         // Group ignoring case/spacing so "patna" and "Patna" are one district.
         { $group: { _id: { $toLower: { $trim: { input: "$district" } } }, name: { $first: "$district" }, count: { $sum: 1 } } },

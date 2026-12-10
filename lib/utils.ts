@@ -94,6 +94,45 @@ export function normalizeDistrict(value: string): string {
     .replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase());
 }
 
+/** Mongo $expr: the case's reply deadline (letter date + its reply days) has passed. */
+export function overdueExpr(now = new Date()) {
+  return {
+    $lt: [
+      {
+        $dateAdd: {
+          startDate: "$letterDate",
+          unit: "day",
+          amount: { $ifNull: ["$replyDueDays", REPLY_DUE_DAYS] },
+        },
+      },
+      now,
+    ],
+  };
+}
+
+/** Last day for the hospital's reply, or null without a letter date. */
+export function replyDueDate(r: { letterDate?: string | Date; replyDueDays?: number }): Date | null {
+  if (!r.letterDate) return null;
+  const d = new Date(r.letterDate);
+  if (isNaN(d.getTime())) return null;
+  return new Date(d.getTime() + (r.replyDueDays ?? REPLY_DUE_DAYS) * 86_400_000);
+}
+
+/** Still awaiting a reply after the deadline. */
+export function isReplyOverdue(
+  r: { stage?: string; actionTaken?: string[] | string; letterDate?: string | Date; replyDueDays?: number },
+  now = new Date()
+): boolean {
+  const due = replyDueDate(r);
+  return stageOf(r) === "awaiting_reply" && !!due && due.getTime() < now.getTime();
+}
+
+/** Indian rupee amount: 50000 -> "₹50,000". */
+export function formatRupees(n: number | null | undefined): string {
+  if (n === null || n === undefined || isNaN(n)) return "-";
+  return `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}
+
 export function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -129,10 +168,7 @@ export function buildMongoFilter(params: {
   if (params.stage) filter.stage = params.stage;
   if (params.overdue === "1") {
     filter.stage = "awaiting_reply";
-    filter.letterDate = {
-      ...((filter.letterDate as object) ?? {}),
-      $lt: new Date(Date.now() - REPLY_DUE_DAYS * 86_400_000),
-    };
+    filter.$expr = overdueExpr();
   }
   if (params.complaintSource) filter.complaintSource = params.complaintSource;
   if (params.hospitalId) filter.hospitalId = params.hospitalId;

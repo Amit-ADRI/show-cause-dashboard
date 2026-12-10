@@ -30,7 +30,7 @@ import { DISTRICT_LIST_ID, useDistricts } from "@/hooks/use-districts";
 import { exportCsv, exportExcel, exportPdf } from "@/components/reports/export";
 import { ALL_ACTION_OPTIONS, COMPLAINT_SOURCE_OPTIONS, ORG, STAGE_OPTIONS } from "@/lib/constants";
 import { PERIOD_OPTIONS, type ReportBundle } from "@/lib/reports";
-import { cn, formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime, formatRupees } from "@/lib/utils";
 
 /* ------------------------------------------------------------------ */
 /* Filters (kept in the URL so a report can be bookmarked / shared)    */
@@ -46,7 +46,6 @@ type Filters = {
   stage: string;
   action: string;
   source: string;
-  replyDueDays: string;
   report: string;
 };
 
@@ -60,7 +59,6 @@ const DEFAULTS: Filters = {
   stage: "",
   action: "",
   source: "",
-  replyDueDays: "15",
   report: "stage",
 };
 
@@ -388,17 +386,6 @@ function ReportsPage() {
           <FilterSelect label="Stage" value={filters.stage} options={STAGE_OPTIONS} allLabel="All stages" onChange={(v) => set({ stage: v })} />
           <FilterSelect label="Action" value={filters.action} options={ALL_ACTION_OPTIONS.filter((o) => o.value !== "show_cause")} allLabel="All actions" onChange={(v) => set({ action: v })} />
           <FilterSelect label="Complaint source" value={filters.source} options={SOURCE_FILTER_OPTIONS} allLabel="All sources" onChange={(v) => set({ source: v })} />
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-muted-foreground">Reply due within (days)</label>
-            <Input
-              type="number"
-              min={1}
-              max={365}
-              value={filters.replyDueDays}
-              onChange={(e) => set({ replyDueDays: e.target.value })}
-              className="h-9"
-            />
-          </div>
         </div>
         {data && (
           <p className="text-xs text-muted-foreground mt-4">
@@ -435,12 +422,17 @@ function ReportsPage() {
           <Tile
             label="Replies overdue"
             value={num(s.overdueReplies)}
-            sub={`No reply after ${filters.replyDueDays || 15} days`}
+            sub="Reply deadline passed"
             tone={s.overdueReplies > 0 ? "warn" : "default"}
             onClick={() => set({ report: "pending" })}
           />
           <Tile label="Reply rate" value={num(s.replyRate, "%")} sub={`${num(s.replyReceived)} replied · ${num(s.noReply)} did not`} />
-          <Tile label="Action orders" value={num(s.actionOrders)} sub={`${num(s.directAction)} direct · ${num(s.committeeReferred)} via committee`} onClick={() => set({ report: "orders" })} />
+          <Tile
+            label="Action orders"
+            value={num(s.actionOrders)}
+            sub={`${num(s.directAction)} direct · ${num(s.committeeReferred)} via committee${s.totalPenalty ? ` · ${formatRupees(s.totalPenalty)} penalty` : ""}`}
+            onClick={() => set({ report: "orders" })}
+          />
           <Tile label="Avg. days to reply" value={num(s.avgDaysToReply)} sub="From show cause letter" />
           <Tile label="Avg. days to close" value={num(s.avgDaysToClose)} sub={`First action after ${num(s.avgDaysToAction)} days on avg.`} />
         </div>
